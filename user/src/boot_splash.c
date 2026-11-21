@@ -11,14 +11,14 @@
  * 组成图形，并使用 ST7789 的绘图接口一次性输出到屏幕上。
  */
 
-#define BOOT_SPLASH_DURATION_MS 1000U
-#define BOOT_SPLASH_BACKGROUND 0x1108U
-#define BOOT_SPLASH_SUBTITLE   0x4E1EU
-#define BOOT_SPLASH_TITLE      0xF312U
+#define BOOT_SPLASH_DURATION_MS 1000U  // 中文说明：开机画面显示持续时间（毫秒）
+#define BOOT_SPLASH_BACKGROUND 0x1108U // 中文说明：开机画面背景颜色（RGB565）
+#define BOOT_SPLASH_SUBTITLE   0x4E1EU // 中文说明：副标题文字颜色（RGB565）
+#define BOOT_SPLASH_TITLE      0xF312U // 中文说明：标题文字颜色（RGB565）
 
-static uint32_t g_splash_deadline_ms = 0U;
-static uint8_t g_splash_active = 0U;
-static uint8_t g_splash_timer_started = 0U;
+static uint32_t g_splash_deadline_ms = 0U;  // 中文说明：开机画面结束时刻（毫秒）
+static uint8_t g_splash_active = 0U;  // 中文说明：开机画面是否正在显示
+static uint8_t g_splash_timer_started = 0U;  // 中文说明：开机画面计时是否已启动
 
 /* 三个 48x48 单色字模按行存储，每行高位对应最左侧像素。 */
 static const uint64_t g_title_dot[48U] =
@@ -84,11 +84,11 @@ static const uint64_t g_title_machine[48U] =
  */
 void BootSplash_Show(void)
 {
-  const char *subtitle = "4串超级电容";
+  const char *subtitle = "4串超级电容";  // 中文说明：开机画面副标题
 
-  g_splash_active = 1U;
-  g_splash_timer_started = 0U;
-  g_splash_deadline_ms = 0U;
+  g_splash_active = 1U;  // 中文说明：开机画面是否正在显示
+  g_splash_timer_started = 0U;  // 中文说明：开机画面计时是否已启动
+  g_splash_deadline_ms = 0U;  // 中文说明：开机画面结束时刻（毫秒）
 
   ST7789_BeginFrame(BOOT_SPLASH_BACKGROUND);
 
@@ -104,7 +104,7 @@ void BootSplash_Show(void)
 /* 在完整展示指定时长后通知主界面可以开始绘制。 */
 uint8_t BootSplash_IsActive(void)
 {
-  uint32_t now = 0U;
+  uint32_t now = 0U;  // 中文说明：当前系统运行时间（毫秒）
 
   if (g_splash_active == 0U)
   {
@@ -119,13 +119,13 @@ uint8_t BootSplash_IsActive(void)
     }
 
     g_splash_deadline_ms = HAL_GetTick() + BOOT_SPLASH_DURATION_MS;
-    g_splash_timer_started = 1U;
+    g_splash_timer_started = 1U;  // 中文说明：开机画面计时是否已启动
   }
 
   now = HAL_GetTick();
   if ((int32_t)(now - g_splash_deadline_ms) >= 0)
   {
-    g_splash_active = 0U;
+    g_splash_active = 0U;  // 中文说明：开机画面是否正在显示
     return 0U;
   }
 

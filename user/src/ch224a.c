@@ -14,10 +14,10 @@
  * 代码被协议位域与寄存器布局污染。
  */
 
-#define CH224A_VOLTAGE_PPS 6U
+#define CH224A_VOLTAGE_PPS 6U // 中文说明：CH224A的PPS电压请求模式标识
 
-ch224a_device_t ch224a_dev = {0};
-static uint8_t g_pps_mode_active = 0U;
+ch224a_device_t ch224a_dev = {0};  // 中文说明：用于记录或传递ch224a dev相关数据的变量
+static uint8_t g_pps_mode_active = 0U;  // 中文说明：PPS充电模式是否正在运行
 
 /*
  * CH224A_ReadRegister8
@@ -90,9 +90,9 @@ static uint8_t CH224A_WriteRegister8(uint8_t addr, uint8_t reg, uint8_t value)
 void CH224A_Init(void)
 {
   memset(&ch224a_dev, 0, sizeof(ch224a_dev));
-  ch224a_dev.i2c_addr = CH224A_ADDR_1;
-  ch224a_dev.state = DEVICE_STATE_DISCONNECTED;
-  g_pps_mode_active = 0U;
+  ch224a_dev.i2c_addr = CH224A_ADDR_1;  // 中文说明：I2C设备地址
+  ch224a_dev.state = DEVICE_STATE_DISCONNECTED;  // 中文说明：用于记录或传递state相关数据的变量
+  g_pps_mode_active = 0U;  // 中文说明：PPS充电模式是否正在运行
 }
 
 /*
@@ -125,30 +125,30 @@ uint8_t CH224A_IsConnected(void)
  */
 uint8_t CH224A_DetectDevice(void)
 {
-  uint8_t status = 0U;
+  uint8_t status = 0U;  // 中文说明：状态信息或状态文本
 
   if (CH224A_ReadRegister8(CH224A_ADDR_1, CH224A_REG_STATUS, &status) == HAL_OK)
   {
-    ch224a_dev.i2c_addr = CH224A_ADDR_1;
+    ch224a_dev.i2c_addr = CH224A_ADDR_1;  // 中文说明：I2C设备地址
   }
   else if (CH224A_ReadRegister8(CH224A_ADDR_2, CH224A_REG_STATUS, &status) == HAL_OK)
   {
-    ch224a_dev.i2c_addr = CH224A_ADDR_2;
+    ch224a_dev.i2c_addr = CH224A_ADDR_2;  // 中文说明：I2C设备地址
   }
   else
   {
-    ch224a_dev.state = DEVICE_STATE_DISCONNECTED;
-    ch224a_dev.protocol_status = 0U;
-    g_pps_mode_active = 0U;
+    ch224a_dev.state = DEVICE_STATE_DISCONNECTED;  // 中文说明：用于记录或传递state相关数据的变量
+    ch224a_dev.protocol_status = 0U;  // 中文说明：CH224A协议状态标志
+    g_pps_mode_active = 0U;  // 中文说明：PPS充电模式是否正在运行
     return 0U;
   }
 
-  ch224a_dev.protocol_status = status;
+  ch224a_dev.protocol_status = status;  // 中文说明：CH224A协议状态标志
   if ((status & 0x18U) == 0U)
   {
-    g_pps_mode_active = 0U;
+    g_pps_mode_active = 0U;  // 中文说明：PPS充电模式是否正在运行
   }
-  ch224a_dev.state = DEVICE_STATE_CONNECTED;
+  ch224a_dev.state = DEVICE_STATE_CONNECTED;  // 中文说明：用于记录或传递state相关数据的变量
   return 1U;
 }
 
@@ -168,8 +168,8 @@ uint8_t CH224A_DetectDevice(void)
  */
 HAL_StatusTypeDef CH224A_ReadPdoMaxCurrentMa(uint16_t *current_ma)
 {
-  uint8_t status = 0U;
-  uint8_t current_units = 0U;
+  uint8_t status = 0U;  // 中文说明：状态信息或状态文本
+  uint8_t current_units = 0U;  // 中文说明：用于记录或传递current units相关数据的变量
 
   if (current_ma == NULL)
   {
@@ -183,18 +183,18 @@ HAL_StatusTypeDef CH224A_ReadPdoMaxCurrentMa(uint16_t *current_ma)
                             &current_units) != HAL_OK) ||
       (current_units == 0U))
   {
-    *current_ma = 0U;
+    *current_ma = 0U;  // 中文说明：电流值（毫安）
     return HAL_ERROR;
   }
 
-  ch224a_dev.protocol_status = status;
+  ch224a_dev.protocol_status = status;  // 中文说明：CH224A协议状态标志
   *current_ma = (uint16_t)current_units * CH224A_PDO_CURRENT_LSB_MA;
   return HAL_OK;
 }
 
 HAL_StatusTypeDef CH224A_ReadPowerData(uint8_t *data)
 {
-  uint8_t i = 0U;
+  uint8_t i = 0U;  // 中文说明：循环计数器
 
   if (data == NULL)
   {
@@ -235,7 +235,7 @@ HAL_StatusTypeDef CH224A_ReadPowerData(uint8_t *data)
  */
 HAL_StatusTypeDef CH224A_RequestPPSVoltage(uint8_t addr, uint16_t voltage_mv)
 {
-  uint8_t voltage_100mv = 0U;
+  uint8_t voltage_100mv = 0U;  // 中文说明：用于记录或传递voltage 100mv相关数据的变量
 
   if ((voltage_mv < CH224A_PPS_MIN_VOLTAGE_MV) ||
       (voltage_mv > CH224A_PPS_MAX_VOLTAGE_MV) ||
@@ -257,7 +257,7 @@ HAL_StatusTypeDef CH224A_RequestPPSVoltage(uint8_t addr, uint16_t voltage_mv)
     return HAL_ERROR;
   }
 
-  g_pps_mode_active = 1U;
-  ch224a_dev.state = DEVICE_STATE_NEGOTIATING;
+  g_pps_mode_active = 1U;  // 中文说明：PPS充电模式是否正在运行
+  ch224a_dev.state = DEVICE_STATE_NEGOTIATING;  // 中文说明：用于记录或传递state相关数据的变量
   return HAL_OK;
 }

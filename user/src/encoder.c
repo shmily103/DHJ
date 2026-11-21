@@ -17,25 +17,25 @@
  * 只需调用 Encoder_GetEvent() 即可处理输入。
  */
 
-#define ENCODER_COUNTS_PER_DETENT 4
-#define ENCODER_FAST_DETENT_MS 80U  
-#define ENCODER_FAST_THRESHOLD 3U
-#define ENCODER_EVENT_QUEUE_SIZE 32U
-#define ENCODER_LONG_PRESS_MS 500U
+#define ENCODER_COUNTS_PER_DETENT 4    // 中文说明：编码器每格需要的计数次数
+#define ENCODER_FAST_DETENT_MS 80U     // 中文说明：快速旋转判定时间（毫秒）
+#define ENCODER_FAST_THRESHOLD 3U      // 中文说明：快速旋转的事件数量阈值
+#define ENCODER_EVENT_QUEUE_SIZE 32U   // 中文说明：旋转事件环形队列容量
+#define ENCODER_LONG_PRESS_MS 500U     // 中文说明：长按判定时间（毫秒）
 
-static volatile EncoderEvent_t g_encoder_event = ENCODER_EVENT_NONE;
+static volatile EncoderEvent_t g_encoder_event = ENCODER_EVENT_NONE;  // 中文说明：最近一次编码器事件
 /* 使用环形队列缓存旋转事件；按键事件单独保存并优先交给主循环。 */
-static EncoderEvent_t g_encoder_event_queue[ENCODER_EVENT_QUEUE_SIZE];
-static uint8_t g_encoder_event_queue_head = 0U;
-static uint8_t g_encoder_event_queue_tail = 0U;
-static volatile int32_t g_encoder_last_counter = 0;
-static int32_t g_encoder_count_remainder = 0;
-static uint32_t g_encoder_last_detent_ms = 0U;
-static uint8_t g_encoder_has_previous_detent = 0U;
-static int8_t g_encoder_last_dir = 0;     
-static uint8_t g_encoder_fast_streak = 0U;
-static volatile uint32_t g_encoder_button_press_ms = 0;
-static volatile uint8_t g_encoder_button_down = 0;
+static EncoderEvent_t g_encoder_event_queue[ENCODER_EVENT_QUEUE_SIZE];  // 中文说明：旋转编码器事件队列
+static uint8_t g_encoder_event_queue_head = 0U;  // 中文说明：编码器事件队列写入位置
+static uint8_t g_encoder_event_queue_tail = 0U;  // 中文说明：编码器事件队列读取位置
+static volatile int32_t g_encoder_last_counter = 0;  // 中文说明：上次编码器定时器计数值
+static int32_t g_encoder_count_remainder = 0;  // 中文说明：未达到编码器去抖阈值的累计计数余量
+static uint32_t g_encoder_last_detent_ms = 0U;  // 中文说明：上次有效编码器档位时刻（毫秒）
+static uint8_t g_encoder_has_previous_detent = 0U;  // 中文说明：是否已有上一个有效编码器档位
+static int8_t g_encoder_last_dir = 0;       // 中文说明：上次有效编码器旋转方向
+static uint8_t g_encoder_fast_streak = 0U;  // 中文说明：连续快速旋转计数
+static volatile uint32_t g_encoder_button_press_ms = 0;  // 中文说明：编码器按键按下时刻（毫秒）
+static volatile uint8_t g_encoder_button_down = 0;  // 中文说明：编码器按键是否按下
 
 /* 将旋转事件写入环形队列，队列满时丢弃新事件。 */
 static void Encoder_QueueRotationEvent(EncoderEvent_t event)
@@ -44,8 +44,8 @@ static void Encoder_QueueRotationEvent(EncoderEvent_t event)
 
   if (next_head != g_encoder_event_queue_tail)
   {
-    g_encoder_event_queue[g_encoder_event_queue_head] = event;
-    g_encoder_event_queue_head = next_head;
+    g_encoder_event_queue[g_encoder_event_queue_head] = event;  // 中文说明：旋转编码器事件队列
+    g_encoder_event_queue_head = next_head;  // 中文说明：编码器事件队列写入位置
   }
 }
 
@@ -68,15 +68,15 @@ static void Encoder_ProcessEncoder(void)
   uint16_t current_counter = __HAL_TIM_GET_COUNTER(&htim3);
   /* 转为有符号差值以兼容 16 位定时器计数器回绕。 */
   int16_t delta = (int16_t)(current_counter - (uint16_t)g_encoder_last_counter);
-  g_encoder_last_counter = current_counter;
+  g_encoder_last_counter = current_counter;  // 中文说明：上次编码器定时器计数值
 
   if (delta == 0)
   {
-    return;
+    return;  // 中文说明：用于记录或传递return相关数据的变量
   }
 
   /* 定时器每个机械卡点产生多个计数，余数保留到下一次扫描。 */
-  g_encoder_count_remainder += delta;
+  g_encoder_count_remainder += delta;  // 中文说明：编码器计数增量
   /* 顺时针处理 */
   while (g_encoder_count_remainder >= ENCODER_COUNTS_PER_DETENT)
   {
@@ -100,12 +100,12 @@ static void Encoder_ProcessEncoder(void)
 
     /* 只有当连续快速格数达到阈值后，才输出 FAST 事件 */
     EncoderEvent_t event = (g_encoder_fast_streak >= ENCODER_FAST_THRESHOLD) ?
-                           ENCODER_EVENT_CW_FAST : ENCODER_EVENT_CW;
+                           ENCODER_EVENT_CW_FAST : ENCODER_EVENT_CW;  // 中文说明：用于记录或传递ENCODER EVENT CW相关数据的变量
 
     Encoder_QueueRotationEvent(event);
-    g_encoder_count_remainder -= ENCODER_COUNTS_PER_DETENT;
-    g_encoder_last_detent_ms = now;
-    g_encoder_has_previous_detent = 1U;
+    g_encoder_count_remainder -= ENCODER_COUNTS_PER_DETENT;  // 中文说明：用于记录或传递ENCODER COUNTS PER DETENT相关数据的变量
+    g_encoder_last_detent_ms = now;  // 中文说明：上次有效编码器档位时刻（毫秒）
+    g_encoder_has_previous_detent = 1U;  // 中文说明：是否已有上一个有效编码器档位
   }
   /* 逆时针处理 */
   while (g_encoder_count_remainder <= -ENCODER_COUNTS_PER_DETENT)
@@ -123,17 +123,17 @@ static void Encoder_ProcessEncoder(void)
     }
     else
     {
-      g_encoder_fast_streak = 1U;
+      g_encoder_fast_streak = 1U;  // 中文说明：连续快速旋转计数
       g_encoder_last_dir = -1;     /* 标记当前方向为逆时针 */
     }
 
     EncoderEvent_t event = (g_encoder_fast_streak >= ENCODER_FAST_THRESHOLD) ?
-                           ENCODER_EVENT_CCW_FAST : ENCODER_EVENT_CCW;
+                           ENCODER_EVENT_CCW_FAST : ENCODER_EVENT_CCW;  // 中文说明：用于记录或传递ENCODER EVENT CCW相关数据的变量
 
     Encoder_QueueRotationEvent(event);
-    g_encoder_count_remainder += ENCODER_COUNTS_PER_DETENT;
-    g_encoder_last_detent_ms = now;
-    g_encoder_has_previous_detent = 1U;
+    g_encoder_count_remainder += ENCODER_COUNTS_PER_DETENT;  // 中文说明：用于记录或传递ENCODER COUNTS PER DETENT相关数据的变量
+    g_encoder_last_detent_ms = now;  // 中文说明：上次有效编码器档位时刻（毫秒）
+    g_encoder_has_previous_detent = 1U;  // 中文说明：是否已有上一个有效编码器档位
   }
 }
 
@@ -152,15 +152,15 @@ static void Encoder_ProcessButtonState(void)
 {
   if (g_encoder_button_down == 0)
   {
-    return;
+    return;  // 中文说明：用于记录或传递return相关数据的变量
   }
 
   uint32_t now = HAL_GetTick();
   if ((now - g_encoder_button_press_ms) >= ENCODER_LONG_PRESS_MS)
   {
     /* 长按在按下期间触发一次；松开时不再生成短按事件。 */
-    g_encoder_event = ENCODER_EVENT_LONG_PRESS;
-    g_encoder_button_down = 0;
+    g_encoder_event = ENCODER_EVENT_LONG_PRESS;  // 中文说明：最近一次编码器事件
+    g_encoder_button_down = 0;  // 中文说明：编码器按键是否按下
   }
 }
 
@@ -183,13 +183,13 @@ void Encoder_Init(void)
 {
   HAL_TIM_Encoder_Start(&htim3, TIM_CHANNEL_ALL);
   __HAL_TIM_SET_COUNTER(&htim3, 0);
-  g_encoder_last_counter = 0;
-  g_encoder_count_remainder = 0;
+  g_encoder_last_counter = 0;  // 中文说明：上次编码器定时器计数值
+  g_encoder_count_remainder = 0;  // 中文说明：未达到编码器去抖阈值的累计计数余量
   g_encoder_last_detent_ms = HAL_GetTick();
-  g_encoder_has_previous_detent = 0U;
-  g_encoder_event_queue_head = 0U;
-  g_encoder_event_queue_tail = 0U;
-  g_encoder_event = ENCODER_EVENT_NONE;
+  g_encoder_has_previous_detent = 0U;  // 中文说明：是否已有上一个有效编码器档位
+  g_encoder_event_queue_head = 0U;  // 中文说明：编码器事件队列写入位置
+  g_encoder_event_queue_tail = 0U;  // 中文说明：编码器事件队列读取位置
+  g_encoder_event = ENCODER_EVENT_NONE;  // 中文说明：最近一次编码器事件
 }
 
 /*
@@ -228,16 +228,16 @@ void Encoder_Task(void)
 EncoderEvent_t Encoder_GetEvent(void)
 {
   /* 先取按键事件，再按顺序取出积压的旋转事件。 */
-  EncoderEvent_t event = g_encoder_event;
+  EncoderEvent_t event = g_encoder_event;  // 中文说明：用于记录或传递event相关数据的变量
   if (event != ENCODER_EVENT_NONE)
   {
-    g_encoder_event = ENCODER_EVENT_NONE;
+    g_encoder_event = ENCODER_EVENT_NONE;  // 中文说明：最近一次编码器事件
     return event;
   }
 
   if (g_encoder_event_queue_tail != g_encoder_event_queue_head)
   {
-    event = g_encoder_event_queue[g_encoder_event_queue_tail];
+    event = g_encoder_event_queue[g_encoder_event_queue_tail];  // 中文说明：用于记录或传递event相关数据的变量
     g_encoder_event_queue_tail = (uint8_t)((g_encoder_event_queue_tail + 1U) % ENCODER_EVENT_QUEUE_SIZE);
     return event;
   }
@@ -265,17 +265,17 @@ void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
   if (GPIO_Pin == Touch_Pin)
   {
     Control_HandleTouch();
-    return;
+    return;  // 中文说明：用于记录或传递return相关数据的变量
   }
 
   if (GPIO_Pin != EC11_E_Pin)
   {
-    return;
+    return;  // 中文说明：用于记录或传递return相关数据的变量
   }
 
   if (HAL_GPIO_ReadPin(EC11_E_GPIO_Port, EC11_E_Pin) == GPIO_PIN_RESET)
   {
-    g_encoder_button_down = 1;
+    g_encoder_button_down = 1;  // 中文说明：编码器按键是否按下
     g_encoder_button_press_ms = HAL_GetTick();
   }
   else
@@ -285,9 +285,9 @@ void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
       uint32_t now = HAL_GetTick();
       if ((now - g_encoder_button_press_ms) < ENCODER_LONG_PRESS_MS)
       {
-        g_encoder_event = ENCODER_EVENT_CLICK;
+        g_encoder_event = ENCODER_EVENT_CLICK;  // 中文说明：最近一次编码器事件
       }
-      g_encoder_button_down = 0;
+      g_encoder_button_down = 0;  // 中文说明：编码器按键是否按下
     }
   }
 }

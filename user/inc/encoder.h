@@ -1,5 +1,5 @@
 #ifndef USER_INC_ENCODER_H_
-#define USER_INC_ENCODER_H_
+#define USER_INC_ENCODER_H_ // 中文说明：编码器头文件的包含保护宏
 
 #include <stdint.h>
 #include "main.h"
@@ -25,7 +25,7 @@ typedef enum
   ENCODER_EVENT_CCW_FAST,
   ENCODER_EVENT_CLICK,
   ENCODER_EVENT_LONG_PRESS
-} EncoderEvent_t;
+} EncoderEvent_t;  // 中文说明：旋转编码器事件枚举类型
 
 /* 在主循环中周期调用 Encoder_Task，再用 Encoder_GetEvent 逐个取出事件。 */
 void Encoder_Init(void);

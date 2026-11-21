@@ -1,5 +1,5 @@
 #ifndef USER_INC_POWER_MGR_H_
-#define USER_INC_POWER_MGR_H_
+#define USER_INC_POWER_MGR_H_ // 中文说明：电源管理头文件的包含保护宏
 
 #include <stdint.h>
 
@@ -14,9 +14,9 @@
  * 等高层状态进行判断，而无需关心协议和硬件细节。
  */
 
-#define POWER_MGR_STATUS_CH224A_PRESENT 0x01U
-#define POWER_MGR_STATUS_INA226_PRESENT 0x02U
-#define POWER_MGR_STATUS_INPUT_VALID    0x08U
+#define POWER_MGR_STATUS_CH224A_PRESENT 0x01U // 中文说明：CH224A设备已连接状态位
+#define POWER_MGR_STATUS_INA226_PRESENT 0x02U // 中文说明：INA226设备已连接状态位
+#define POWER_MGR_STATUS_INPUT_VALID    0x08U // 中文说明：输入电源测量有效状态位
 typedef enum
 {
   POWER_MGR_CHARGE_DISABLED = 0,
@@ -25,23 +25,23 @@ typedef enum
   POWER_MGR_CHARGE_CC,
   POWER_MGR_CHARGE_CV,
   POWER_MGR_CHARGE_COMPLETE
-} PowerMgr_ChargeState_t;
+} PowerMgr_ChargeState_t;  // 中文说明：充电状态枚举类型
 
 typedef struct
 {
-  uint8_t status_mask;
-  float input_voltage_v;
-  float input_current_a;
-  float input_power_w;
-  float source_max_current_a;
-  uint16_t pps_voltage_mv;
-  uint8_t ch224a_connected;
-  uint8_t ina226_connected;
-  uint8_t measurement_valid;
-  uint8_t source_current_valid;
-  uint32_t measurement_tick_ms;
-  PowerMgr_ChargeState_t charge_state;
-} PowerMgr_Status_t;
+  uint8_t status_mask;  // 中文说明：状态标志位掩码
+  float input_voltage_v;  // 中文说明：输入电压（伏特）
+  float input_current_a;  // 中文说明：输入电流（安培）
+  float input_power_w;  // 中文说明：输入功率（瓦特）
+  float source_max_current_a;  // 中文说明：供电端允许的最大电流（安培）
+  uint16_t pps_voltage_mv;  // 中文说明：当前请求的PPS电压（毫伏）
+  uint8_t ch224a_connected;  // 中文说明：CH224A供电协议芯片是否连接
+  uint8_t ina226_connected;  // 中文说明：INA226电流采样芯片是否连接
+  uint8_t measurement_valid;  // 中文说明：最近一次电压、电流和功率测量是否有效
+  uint8_t source_current_valid;  // 中文说明：供电端电流能力是否有效
+  uint32_t measurement_tick_ms;  // 中文说明：最近一次有效测量时刻（毫秒）
+  PowerMgr_ChargeState_t charge_state;  // 中文说明：当前充电状态机阶段
+} PowerMgr_Status_t;  // 中文说明：电源管理状态结构
 
 void PowerMgr_Init(void);
 void PowerMgr_Task(void);

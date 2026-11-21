@@ -1,5 +1,5 @@
 #ifndef USER_INC_BUZZER_H_
-#define USER_INC_BUZZER_H_
+#define USER_INC_BUZZER_H_ // 中文说明：蜂鸣器头文件的包含保护宏
 
 #include <stdint.h>
 #include "main.h"

@@ -14,7 +14,7 @@
  * 帧缓冲和 DMA 传输方式，把复杂绘制操作拆分为可批处理的步骤。
  */
 
-extern SPI_HandleTypeDef hspi1;
+extern SPI_HandleTypeDef hspi1;  // 中文说明：SPI外设句柄
 
 static const uint8_t g_font5x7[] = {
   0x00, 0x00, 0x00, 0x00, 0x00, // (space)
@@ -114,79 +114,79 @@ static const uint8_t g_font5x7[] = {
   0x02, 0x01, 0x02, 0x04, 0x02, // ~
 };
 
-#define ST7789_FONT_WIDTH 5
-#define ST7789_FONT_HEIGHT 7
-#define ST7789_ASCII_SCALE 2
-#define ST7789_ASCII_ADVANCE (ST7789_FONT_WIDTH * ST7789_ASCII_SCALE + 2)
-#define ST7789_CJK_WIDTH 16
-#define ST7789_CJK_HEIGHT 16
-#define ST7789_RAMWR 0x2C
-#define ST7789_CASET 0x2A
-#define ST7789_RASET 0x2B
+#define ST7789_FONT_WIDTH 5 // 中文说明：ASCII字体基础宽度（像素）
+#define ST7789_FONT_HEIGHT 7 // 中文说明：ASCII字体基础高度（像素）
+#define ST7789_ASCII_SCALE 2 // 中文说明：ASCII字体放大倍数
+#define ST7789_ASCII_ADVANCE (ST7789_FONT_WIDTH * ST7789_ASCII_SCALE + 2) // 中文说明：ASCII字符横向步进（像素）
+#define ST7789_CJK_WIDTH 16 // 中文说明：中文字体宽度（像素）
+#define ST7789_CJK_HEIGHT 16 // 中文说明：中文字体高度（像素）
+#define ST7789_RAMWR 0x2C // 中文说明：ST7789写入显存命令
+#define ST7789_CASET 0x2A // 中文说明：ST7789列地址设置命令
+#define ST7789_RASET 0x2B // 中文说明：ST7789行地址设置命令
 
-#define ST7789_COLOR_BLACK 0x0000
-#define ST7789_COLOR_WHITE 0xFFFF
-#define ST7789_COLOR_YELLOW 0xFFE0
-#define ST7789_COLOR_BLUE 0x001F
-#define ST7789_COLOR_GREEN 0x07E0
-#define ST7789_COLOR_RED 0xF800
-#define ST7789_FRAME_COMMAND_CAPACITY 112U
-#define ST7789_FRAME_TEXT_CAPACITY 48U
-#define ST7789_FRAME_TRANSFER_ROWS 2U
-#define ST7789_FRAME_TASK_ROWS 8U
+#define ST7789_COLOR_BLACK 0x0000 // 中文说明：黑色RGB565颜色值
+#define ST7789_COLOR_WHITE 0xFFFF // 中文说明：白色RGB565颜色值
+#define ST7789_COLOR_YELLOW 0xFFE0 // 中文说明：黄色RGB565颜色值
+#define ST7789_COLOR_BLUE 0x001F // 中文说明：蓝色RGB565颜色值
+#define ST7789_COLOR_GREEN 0x07E0 // 中文说明：绿色RGB565颜色值
+#define ST7789_COLOR_RED 0xF800 // 中文说明：红色RGB565颜色值
+#define ST7789_FRAME_COMMAND_CAPACITY 112U // 中文说明：帧缓冲区命令最大容量
+#define ST7789_FRAME_TEXT_CAPACITY 48U // 中文说明：帧缓冲区文本最大字符数
+#define ST7789_FRAME_TRANSFER_ROWS 2U // 中文说明：每次DMA传输的显示行数
+#define ST7789_FRAME_TASK_ROWS 8U // 中文说明：每个显示任务的行数
 
-#define ST7789_CHAR_INDEX(c) ((uint8_t)(c) - 32)
+#define ST7789_CHAR_INDEX(c) ((uint8_t)(c) - 32) // 中文说明：将ASCII字符转换为字模表索引
 
 typedef enum
 {
   ST7789_FRAME_COMMAND_RECT = 0,
   ST7789_FRAME_COMMAND_TEXT = 1,
   ST7789_FRAME_COMMAND_BITMAP48 = 2
-} ST7789_FrameCommandType_t;
+} ST7789_FrameCommandType_t;  // 中文说明：LCD帧绘制命令类型枚举
 
 typedef struct
 {
-  uint8_t type;
-  uint16_t x;
-  uint16_t y;
+  uint8_t type;  // 中文说明：用于记录或传递type相关数据的变量
+  uint16_t x;  // 中文说明：用于记录或传递x相关数据的变量
+  uint16_t y;  // 中文说明：用于记录或传递y相关数据的变量
   union
   {
     struct
     {
-      uint16_t w;
-      uint16_t h;
-      uint16_t color;
-    } rect;
+      uint16_t w;  // 中文说明：用于记录或传递w相关数据的变量
+      uint16_t h;  // 中文说明：用于记录或传递h相关数据的变量
+      uint16_t color;  // 中文说明：用于记录或传递color相关数据的变量
+    } rect;  // 中文说明：用于记录或传递rect相关数据的变量
     struct
     {
-      uint16_t fg_color;
-      uint16_t bg_color;
-      uint8_t scale;
-      char text[ST7789_FRAME_TEXT_CAPACITY];
-    } text;
+      uint16_t fg_color;  // 中文说明：用于记录或传递fg color相关数据的变量
+      uint16_t bg_color;  // 中文说明：用于记录或传递bg color相关数据的变量
+      uint8_t scale;  // 中文说明：用于记录或传递scale相关数据的变量
+      char text[ST7789_FRAME_TEXT_CAPACITY];  // 中文说明：用于记录或传递text相关数据的变量
+    } text;  // 中文说明：用于记录或传递text相关数据的变量
     struct
     {
-      uint16_t fg_color;
-      uint16_t bg_color;
-      const uint64_t *rows;
-    } bitmap48;
-  } data;
-} ST7789_FrameCommand_t;
+      uint16_t fg_color;  // 中文说明：用于记录或传递fg color相关数据的变量
+      uint16_t bg_color;  // 中文说明：用于记录或传递bg color相关数据的变量
+      const uint64_t *rows;  // 中文说明：用于记录或传递rows相关数据的变量
+    } bitmap48;  // 中文说明：用于记录或传递bitmap48相关数据的变量
+  } data;  // 中文说明：待发送、接收或解析的数据缓冲区
+} ST7789_FrameCommand_t;  // 中文说明：LCD帧绘制命令结构
 
-static ST7789_FrameCommand_t g_frame_commands[ST7789_FRAME_COMMAND_CAPACITY];
-static uint16_t g_frame_command_count = 0U;
-static uint16_t g_frame_background_color = 0U;
-static uint8_t g_frame_active = 0U;
-static uint8_t g_frame_rendering = 0U;
-static uint8_t g_frame_dma_pending = 0U;
-static uint8_t g_frame_setup_step = 0U;
-static uint16_t g_frame_next_y = 0U;
-static uint8_t g_frame_column_command = ST7789_CASET;
-static uint8_t g_frame_row_command = ST7789_RASET;
-static uint8_t g_frame_memory_command = ST7789_RAMWR;
-static uint8_t g_frame_window_data[4U];
+static ST7789_FrameCommand_t g_frame_commands[ST7789_FRAME_COMMAND_CAPACITY];  // 中文说明：LCD帧绘制命令数组
+static uint16_t g_frame_command_count = 0U;  // 中文说明：当前帧绘制命令数量
+static uint16_t g_frame_background_color = 0U;  // 中文说明：LCD帧背景色
+static uint8_t g_frame_active = 0U;  // 中文说明：LCD帧绘制是否正在进行
+static uint8_t g_frame_rendering = 0U;  // 中文说明：LCD帧内容是否正在渲染
+static uint8_t g_frame_dma_pending = 0U;  // 中文说明：LCD帧DMA传输是否正在等待
+static uint8_t g_frame_setup_step = 0U;  // 中文说明：LCD帧初始化阶段
+static uint16_t g_frame_next_y = 0U;  // 中文说明：当前帧下一渲染行坐标
+static uint8_t g_frame_column_command = ST7789_CASET;  // 中文说明：LCD帧列传输命令缓存
+static uint8_t g_frame_row_command = ST7789_RASET;  // 中文说明：LCD帧逐行绘制命令缓存
+static uint8_t g_frame_memory_command = ST7789_RAMWR;  // 中文说明：LCD帧显存写入命令缓存
+static uint8_t g_frame_window_data[4U];  // 中文说明：LCD帧窗口参数缓冲区
 /* 双行 RGB565 发送缓冲区，避免为整屏像素额外占用 RAM。 */
-static uint8_t g_frame_transfer_buffer[ST7789_WIDTH * 2U * ST7789_FRAME_TRANSFER_ROWS];
+static uint8_t g_frame_transfer_buffer[ST7789_WIDTH * 2U * ST7789_FRAME_TRANSFER_ROWS];  // 中文说明：LCD帧DMA发送缓冲区
 
 /*
  * ST7789_AppendRectCommand
@@ -204,21 +204,21 @@ static uint8_t g_frame_transfer_buffer[ST7789_WIDTH * 2U * ST7789_FRAME_TRANSFER
 static void ST7789_AppendRectCommand(uint16_t x, uint16_t y, uint16_t w, uint16_t h,
                                     uint16_t color)
 {
-  ST7789_FrameCommand_t *command = NULL;
+  ST7789_FrameCommand_t *command = NULL;  // 中文说明：用于记录或传递command相关数据的变量
 
   if (g_frame_command_count >= ST7789_FRAME_COMMAND_CAPACITY)
   {
     Error_Handler();
-    return;
+    return;  // 中文说明：用于记录或传递return相关数据的变量
   }
 
-  command = &g_frame_commands[g_frame_command_count++];
-  command->type = ST7789_FRAME_COMMAND_RECT;
-  command->x = x;
-  command->y = y;
-  command->data.rect.w = w;
-  command->data.rect.h = h;
-  command->data.rect.color = color;
+  command = &g_frame_commands[g_frame_command_count++];  // 中文说明：用于记录或传递command相关数据的变量
+  command->type = ST7789_FRAME_COMMAND_RECT;  // 中文说明：用于记录或传递type相关数据的变量
+  command->x = x;  // 中文说明：用于记录或传递x相关数据的变量
+  command->y = y;  // 中文说明：用于记录或传递y相关数据的变量
+  command->data.rect.w = w;  // 中文说明：用于记录或传递w相关数据的变量
+  command->data.rect.h = h;  // 中文说明：用于记录或传递h相关数据的变量
+  command->data.rect.color = color;  // 中文说明：用于记录或传递color相关数据的变量
 }
 
 /*
@@ -240,8 +240,8 @@ static void ST7789_AppendTextCommand(uint16_t x, uint16_t y, const char *str,
                                     uint16_t fg_color, uint16_t bg_color,
                                     uint8_t scale)
 {
-  ST7789_FrameCommand_t *command = NULL;
-  size_t text_length = 0U;
+  ST7789_FrameCommand_t *command = NULL;  // 中文说明：用于记录或传递command相关数据的变量
+  size_t text_length = 0U;  // 中文说明：用于记录或传递text length相关数据的变量
 
   if (g_frame_command_count >= ST7789_FRAME_COMMAND_CAPACITY)
   {
@@ -252,16 +252,16 @@ static void ST7789_AppendTextCommand(uint16_t x, uint16_t y, const char *str,
   if (text_length >= ST7789_FRAME_TEXT_CAPACITY)
   {
     Error_Handler();
-    return;
+    return;  // 中文说明：用于记录或传递return相关数据的变量
   }
 
-  command = &g_frame_commands[g_frame_command_count++];
-  command->type = ST7789_FRAME_COMMAND_TEXT;
-  command->x = x;
-  command->y = y;
-  command->data.text.fg_color = fg_color;
-  command->data.text.bg_color = bg_color;
-  command->data.text.scale = scale;
+  command = &g_frame_commands[g_frame_command_count++];  // 中文说明：用于记录或传递command相关数据的变量
+  command->type = ST7789_FRAME_COMMAND_TEXT;  // 中文说明：用于记录或传递type相关数据的变量
+  command->x = x;  // 中文说明：用于记录或传递x相关数据的变量
+  command->y = y;  // 中文说明：用于记录或传递y相关数据的变量
+  command->data.text.fg_color = fg_color;  // 中文说明：用于记录或传递fg color相关数据的变量
+  command->data.text.bg_color = bg_color;  // 中文说明：用于记录或传递bg color相关数据的变量
+  command->data.text.scale = scale;  // 中文说明：用于记录或传递scale相关数据的变量
   memcpy(command->data.text.text, str, text_length + 1U);
 }
 
@@ -270,21 +270,21 @@ static void ST7789_AppendBitmap48Command(uint16_t x, uint16_t y,
                                         const uint64_t *rows,
                                         uint16_t fg_color, uint16_t bg_color)
 {
-  ST7789_FrameCommand_t *command = NULL;
+  ST7789_FrameCommand_t *command = NULL;  // 中文说明：用于记录或传递command相关数据的变量
 
   if (g_frame_command_count >= ST7789_FRAME_COMMAND_CAPACITY)
   {
     Error_Handler();
-    return;
+    return;  // 中文说明：用于记录或传递return相关数据的变量
   }
 
-  command = &g_frame_commands[g_frame_command_count++];
-  command->type = ST7789_FRAME_COMMAND_BITMAP48;
-  command->x = x;
-  command->y = y;
-  command->data.bitmap48.fg_color = fg_color;
-  command->data.bitmap48.bg_color = bg_color;
-  command->data.bitmap48.rows = rows;
+  command = &g_frame_commands[g_frame_command_count++];  // 中文说明：用于记录或传递command相关数据的变量
+  command->type = ST7789_FRAME_COMMAND_BITMAP48;  // 中文说明：用于记录或传递type相关数据的变量
+  command->x = x;  // 中文说明：用于记录或传递x相关数据的变量
+  command->y = y;  // 中文说明：用于记录或传递y相关数据的变量
+  command->data.bitmap48.fg_color = fg_color;  // 中文说明：用于记录或传递fg color相关数据的变量
+  command->data.bitmap48.bg_color = bg_color;  // 中文说明：用于记录或传递bg color相关数据的变量
+  command->data.bitmap48.rows = rows;  // 中文说明：用于记录或传递rows相关数据的变量
 }
 
 /*
@@ -335,10 +335,10 @@ static void ST7789_StartFrameDma(uint8_t *data, uint16_t len)
 
 typedef struct
 {
-  uint16_t codepoint;
-  uint16_t rows[ST7789_CJK_HEIGHT];
-  uint8_t reverse_rows;
-} ST7789_CjkGlyph_t;
+  uint16_t codepoint;  // 中文说明：用于记录或传递codepoint相关数据的变量
+  uint16_t rows[ST7789_CJK_HEIGHT];  // 中文说明：用于记录或传递rows相关数据的变量
+  uint8_t reverse_rows;  // 中文说明：用于记录或传递reverse rows相关数据的变量
+} ST7789_CjkGlyph_t;  // 中文说明：中日韩字符字形结构
 
 static const ST7789_CjkGlyph_t g_cjk_font[] =
 {
@@ -497,7 +497,7 @@ static uint8_t ST7789_ReadUtf8Codepoint(const char *str, uint16_t *index, uint32
 
   if (first < 0x80U)
   {
-    *codepoint = first;
+    *codepoint = first;  // 中文说明：用于记录或传递codepoint相关数据的变量
     (*index)++;
     return 1U;
   }
@@ -520,7 +520,7 @@ static uint8_t ST7789_ReadUtf8Codepoint(const char *str, uint16_t *index, uint32
     return 1U;
   }
 
-  *codepoint = '?';
+  *codepoint = '?';  // 中文说明：用于记录或传递codepoint相关数据的变量
   (*index)++;
   while ((((uint8_t)str[*index]) & 0xC0U) == 0x80U)
   {
@@ -532,7 +532,7 @@ static uint8_t ST7789_ReadUtf8Codepoint(const char *str, uint16_t *index, uint32
 /* 按 Unicode 码点查找内置中文字模。 */
 static const ST7789_CjkGlyph_t *ST7789_FindCjkGlyph(uint32_t codepoint)
 {
-  uint16_t i = 0U;
+  uint16_t i = 0U;  // 中文说明：循环计数器
 
   for (i = 0U; i < (uint16_t)(sizeof(g_cjk_font) / sizeof(g_cjk_font[0])); i++)
   {
@@ -549,11 +549,11 @@ static const ST7789_CjkGlyph_t *ST7789_FindCjkGlyph(uint32_t codepoint)
 static void ST7789_RenderTextRow(const ST7789_FrameCommand_t *command, uint16_t y,
                                 uint16_t *row_pixels)
 {
-  uint16_t index = 0U;
-  uint32_t cursor_x = command->x;
+  uint16_t index = 0U;  // 中文说明：数组或缓冲区索引
+  uint32_t cursor_x = command->x;  // 中文说明：用于记录或传递cursor x相关数据的变量
   const uint32_t relative_y = (uint32_t)y - command->y;
-  const char *str = command->data.text.text;
-  const uint8_t scale = command->data.text.scale;
+  const char *str = command->data.text.text;  // 中文说明：用于记录或传递str相关数据的变量
+  const uint8_t scale = command->data.text.scale;  // 中文说明：用于记录或传递scale相关数据的变量
   const uint8_t ascii_width =
     (uint8_t)((ST7789_FONT_WIDTH * scale + 1U) / 2U);
   const uint8_t ascii_height =
@@ -562,7 +562,7 @@ static void ST7789_RenderTextRow(const ST7789_FrameCommand_t *command, uint16_t 
 
   while (str[index] != '\0')
   {
-    uint32_t codepoint = 0U;
+    uint32_t codepoint = 0U;  // 中文说明：用于记录或传递codepoint相关数据的变量
     uint8_t is_valid = ST7789_ReadUtf8Codepoint(str, &index, &codepoint);
 
     if (codepoint < 0x80U)
@@ -570,12 +570,12 @@ static void ST7789_RenderTextRow(const ST7789_FrameCommand_t *command, uint16_t 
       uint8_t ch = (uint8_t)codepoint;
       if (ch < 32U || ch > 126U)
       {
-        ch = '?';
+        ch = '?';  // 中文说明：用于记录或传递ch相关数据的变量
       }
 
       if (relative_y < ascii_height)
       {
-        uint8_t output_col = 0U;
+        uint8_t output_col = 0U;  // 中文说明：用于记录或传递output col相关数据的变量
         uint8_t source_row = (uint8_t)(relative_y * 2U / scale);
 
         for (output_col = 0U; output_col < ascii_width; output_col++)
@@ -583,12 +583,12 @@ static void ST7789_RenderTextRow(const ST7789_FrameCommand_t *command, uint16_t 
           uint8_t source_col = (uint8_t)(output_col * 2U / scale);
           uint8_t font_byte =
             g_font5x7[(ch - 32U) * ST7789_FONT_WIDTH + source_col];
-          uint32_t pixel_x = cursor_x + output_col;
+          uint32_t pixel_x = cursor_x + output_col;  // 中文说明：用于记录或传递pixel x相关数据的变量
           if (pixel_x < ST7789_WIDTH)
           {
             row_pixels[pixel_x] =
               ((font_byte >> source_row) & 0x01U) != 0U ?
-              command->data.text.fg_color : command->data.text.bg_color;
+              command->data.text.fg_color : command->data.text.bg_color;  // 中文说明：用于记录或传递bg color相关数据的变量
           }
         }
       }
@@ -603,7 +603,7 @@ static void ST7789_RenderTextRow(const ST7789_FrameCommand_t *command, uint16_t 
       {
         if (glyph != NULL)
         {
-          uint8_t col = 0U;
+          uint8_t col = 0U;  // 中文说明：用于记录或传递col相关数据的变量
           uint8_t glyph_row = (uint8_t)(relative_y * 4U / scale);
           if (glyph->reverse_rows != 0U)
           {
@@ -611,20 +611,20 @@ static void ST7789_RenderTextRow(const ST7789_FrameCommand_t *command, uint16_t 
           }
           for (col = 0U; col < cjk_size; col++)
           {
-            uint32_t pixel_x = cursor_x + col;
+            uint32_t pixel_x = cursor_x + col;  // 中文说明：用于记录或传递pixel x相关数据的变量
             if (pixel_x < ST7789_WIDTH)
             {
               uint8_t glyph_col = (uint8_t)(col * 4U / scale);
               row_pixels[pixel_x] =
                 ((glyph->rows[glyph_row] &
                   (uint16_t)(0x8000U >> glyph_col)) != 0U) ?
-                command->data.text.fg_color : command->data.text.bg_color;
+                command->data.text.fg_color : command->data.text.bg_color;  // 中文说明：用于记录或传递bg color相关数据的变量
             }
           }
         }
         else if (cursor_x < ST7789_WIDTH)
         {
-          uint8_t col = 0U;
+          uint8_t col = 0U;  // 中文说明：用于记录或传递col相关数据的变量
           if (relative_y < ascii_height)
           {
             uint8_t source_row = (uint8_t)(relative_y * 2U / scale);
@@ -634,18 +634,18 @@ static void ST7789_RenderTextRow(const ST7789_FrameCommand_t *command, uint16_t 
               uint8_t font_byte =
                 g_font5x7[('?' - 32) * ST7789_FONT_WIDTH + source_col];
               uint16_t color = ((font_byte >> source_row) & 0x01U) != 0U ?
-                               command->data.text.fg_color : command->data.text.bg_color;
-              uint32_t pixel_x = cursor_x + col;
+                               command->data.text.fg_color : command->data.text.bg_color;  // 中文说明：用于记录或传递bg color相关数据的变量
+              uint32_t pixel_x = cursor_x + col;  // 中文说明：用于记录或传递pixel x相关数据的变量
               if (pixel_x < ST7789_WIDTH)
               {
-                row_pixels[pixel_x] = color;
+                row_pixels[pixel_x] = color;  // 中文说明：用于记录或传递row pixels相关数据的变量
               }
             }
           }
         }
       }
 
-      cursor_x += cjk_size;
+      cursor_x += cjk_size;  // 中文说明：用于记录或传递cjk size相关数据的变量
     }
   }
 }
@@ -656,12 +656,12 @@ void ST7789_BeginFrame(uint16_t background_color)
   if ((g_frame_active != 0U) || (g_frame_rendering != 0U))
   {
     Error_Handler();
-    return;
+    return;  // 中文说明：用于记录或传递return相关数据的变量
   }
 
-  g_frame_active = 1U;
-  g_frame_command_count = 0U;
-  g_frame_background_color = background_color;
+  g_frame_active = 1U;  // 中文说明：LCD帧绘制是否正在进行
+  g_frame_command_count = 0U;  // 中文说明：当前帧绘制命令数量
+  g_frame_background_color = background_color;  // 中文说明：LCD帧背景色
 }
 
 /* 合成当前帧的绘图命令，并启动分批刷屏。 */
@@ -670,44 +670,44 @@ void ST7789_EndFrame(void)
   if (g_frame_active == 0U)
   {
     Error_Handler();
-    return;
+    return;  // 中文说明：用于记录或传递return相关数据的变量
   }
 
-  g_frame_active = 0U;
-  g_frame_rendering = 1U;
-  g_frame_dma_pending = 0U;
-  g_frame_setup_step = 0U;
-  g_frame_next_y = 0U;
+  g_frame_active = 0U;  // 中文说明：LCD帧绘制是否正在进行
+  g_frame_rendering = 1U;  // 中文说明：LCD帧内容是否正在渲染
+  g_frame_dma_pending = 0U;  // 中文说明：LCD帧DMA传输是否正在等待
+  g_frame_setup_step = 0U;  // 中文说明：LCD帧初始化阶段
+  g_frame_next_y = 0U;  // 中文说明：当前帧下一渲染行坐标
 }
 
 /* 每次仅提交一段 DMA，命令和像素均通过状态机异步发送。 */
 void ST7789_Task(void)
 {
-  uint16_t rows_remaining = 0U;
+  uint16_t rows_remaining = 0U;  // 中文说明：用于记录或传递rows remaining相关数据的变量
 
   if (g_frame_rendering == 0U)
   {
-    return;
+    return;  // 中文说明：用于记录或传递return相关数据的变量
   }
 
   if (g_frame_dma_pending != 0U)
   {
     if (HAL_SPI_GetState(&hspi1) == HAL_SPI_STATE_BUSY_TX)
     {
-      return;
+      return;  // 中文说明：用于记录或传递return相关数据的变量
     }
     if (hspi1.ErrorCode != HAL_SPI_ERROR_NONE)
     {
       Error_Handler();
-      return;
+      return;  // 中文说明：用于记录或传递return相关数据的变量
     }
-    g_frame_dma_pending = 0U;
+    g_frame_dma_pending = 0U;  // 中文说明：LCD帧DMA传输是否正在等待
     if (g_frame_next_y >= ST7789_HEIGHT)
     {
       HAL_GPIO_WritePin(TFT_CS_GPIO_Port, TFT_CS_Pin, GPIO_PIN_SET);
-      g_frame_rendering = 0U;
-      g_frame_command_count = 0U;
-      return;
+      g_frame_rendering = 0U;  // 中文说明：LCD帧内容是否正在渲染
+      g_frame_command_count = 0U;  // 中文说明：当前帧绘制命令数量
+      return;  // 中文说明：用于记录或传递return相关数据的变量
     }
   }
 
@@ -716,8 +716,8 @@ void ST7789_Task(void)
     switch (g_frame_setup_step)
     {
       case 0U:
-        g_frame_window_data[0] = 0U;
-        g_frame_window_data[1] = 0U;
+        g_frame_window_data[0] = 0U;  // 中文说明：LCD帧窗口参数缓冲区
+        g_frame_window_data[1] = 0U;  // 中文说明：LCD帧窗口参数缓冲区
         g_frame_window_data[2] = (uint8_t)((ST7789_WIDTH - 1U) >> 8U);
         g_frame_window_data[3] = (uint8_t)(ST7789_WIDTH - 1U);
         HAL_GPIO_WritePin(TFT_CS_GPIO_Port, TFT_CS_Pin, GPIO_PIN_RESET);
@@ -733,8 +733,8 @@ void ST7789_Task(void)
         ST7789_StartFrameDma(&g_frame_row_command, 1U);
         break;
       case 3U:
-        g_frame_window_data[0] = 0U;
-        g_frame_window_data[1] = 0U;
+        g_frame_window_data[0] = 0U;  // 中文说明：LCD帧窗口参数缓冲区
+        g_frame_window_data[1] = 0U;  // 中文说明：LCD帧窗口参数缓冲区
         g_frame_window_data[2] = (uint8_t)((ST7789_HEIGHT - 1U) >> 8U);
         g_frame_window_data[3] = (uint8_t)(ST7789_HEIGHT - 1U);
         HAL_GPIO_WritePin(TFT_DC_GPIO_Port, TFT_DC_Pin, GPIO_PIN_SET);
@@ -746,60 +746,60 @@ void ST7789_Task(void)
         break;
       default:
         HAL_GPIO_WritePin(TFT_DC_GPIO_Port, TFT_DC_Pin, GPIO_PIN_SET);
-        g_frame_setup_step = 6U;
+        g_frame_setup_step = 6U;  // 中文说明：LCD帧初始化阶段
         break;
     }
 
     if (g_frame_setup_step < 5U)
     {
       g_frame_setup_step++;
-      g_frame_dma_pending = 1U;
-      return;
+      g_frame_dma_pending = 1U;  // 中文说明：LCD帧DMA传输是否正在等待
+      return;  // 中文说明：用于记录或传递return相关数据的变量
     }
     if (g_frame_setup_step == 5U)
     {
       g_frame_setup_step++;
-      g_frame_dma_pending = 1U;
-      return;
+      g_frame_dma_pending = 1U;  // 中文说明：LCD帧DMA传输是否正在等待
+      return;  // 中文说明：用于记录或传递return相关数据的变量
     }
   }
 
   rows_remaining = (uint16_t)(ST7789_HEIGHT - g_frame_next_y);
   if (rows_remaining > ST7789_FRAME_TASK_ROWS)
   {
-    rows_remaining = ST7789_FRAME_TASK_ROWS;
+    rows_remaining = ST7789_FRAME_TASK_ROWS;  // 中文说明：用于记录或传递rows remaining相关数据的变量
   }
 
   {
-    uint16_t row_pixels[ST7789_WIDTH];
+    uint16_t row_pixels[ST7789_WIDTH];  // 中文说明：用于记录或传递row pixels相关数据的变量
     uint16_t rows_to_send = (rows_remaining > ST7789_FRAME_TRANSFER_ROWS) ?
-                            ST7789_FRAME_TRANSFER_ROWS : rows_remaining;
-    uint16_t row = 0U;
-    uint16_t command_index = 0U;
+                            ST7789_FRAME_TRANSFER_ROWS : rows_remaining;  // 中文说明：用于记录或传递rows remaining相关数据的变量
+    uint16_t row = 0U;  // 中文说明：用于记录或传递row相关数据的变量
+    uint16_t command_index = 0U;  // 中文说明：数组或列表索引
 
     for (row = 0U; row < rows_to_send; row++)
     {
-      uint16_t x = 0U;
+      uint16_t x = 0U;  // 中文说明：用于记录或传递x相关数据的变量
       uint16_t current_y = (uint16_t)(g_frame_next_y + row);
       for (x = 0U; x < ST7789_WIDTH; x++)
       {
-        row_pixels[x] = g_frame_background_color;
+        row_pixels[x] = g_frame_background_color;  // 中文说明：用于记录或传递row pixels相关数据的变量
       }
 
       for (command_index = 0U; command_index < g_frame_command_count; command_index++)
       {
-        const ST7789_FrameCommand_t *command = &g_frame_commands[command_index];
+        const ST7789_FrameCommand_t *command = &g_frame_commands[command_index];  // 中文说明：用于记录或传递command相关数据的变量
         if (command->type == ST7789_FRAME_COMMAND_RECT)
         {
           uint32_t rect_bottom = (uint32_t)command->y + command->data.rect.h;
           uint32_t rect_right = (uint32_t)command->x + command->data.rect.w;
           uint32_t x_end = (rect_right > ST7789_WIDTH) ? ST7789_WIDTH : rect_right;
-          uint32_t fill_x = command->x;
+          uint32_t fill_x = command->x;  // 中文说明：用于记录或传递fill x相关数据的变量
           if ((current_y >= command->y) && ((uint32_t)current_y < rect_bottom))
           {
             for (; fill_x < x_end; fill_x++)
             {
-              row_pixels[fill_x] = command->data.rect.color;
+              row_pixels[fill_x] = command->data.rect.color;  // 中文说明：用于记录或传递row pixels相关数据的变量
             }
           }
         }
@@ -814,7 +814,7 @@ void ST7789_Task(void)
                  (current_y >= command->y) &&
                  ((uint32_t)current_y < (uint32_t)command->y + 48U))
         {
-          uint8_t column = 0U;
+          uint8_t column = 0U;  // 中文说明：用于记录或传递column相关数据的变量
           uint8_t bitmap_row = (uint8_t)(current_y - command->y);
           for (column = 0U; column < 48U; column++)
           {
@@ -823,7 +823,7 @@ void ST7789_Task(void)
                 ((command->data.bitmap48.rows[bitmap_row] &
                   (1ULL << (47U - column))) != 0ULL) ?
                 command->data.bitmap48.fg_color :
-                command->data.bitmap48.bg_color;
+                command->data.bitmap48.bg_color;  // 中文说明：用于记录或传递bg color相关数据的变量
           }
         }
       }
@@ -838,7 +838,7 @@ void ST7789_Task(void)
 
     ST7789_StartFrameDma(g_frame_transfer_buffer,
                          (uint16_t)(rows_to_send * ST7789_WIDTH * 2U));
-    g_frame_dma_pending = 1U;
+    g_frame_dma_pending = 1U;  // 中文说明：LCD帧DMA传输是否正在等待
     g_frame_next_y = (uint16_t)(g_frame_next_y + rows_to_send);
   }
 }
@@ -853,9 +853,9 @@ uint8_t ST7789_FrameIsBusy(void)
 static void ST7789_DrawCjkGlyph(uint16_t x, uint16_t y, const ST7789_CjkGlyph_t *glyph,
                                 uint16_t fg_color, uint16_t bg_color)
 {
-  uint8_t row = 0U;
-  uint8_t col = 0U;
-  uint8_t row_data[ST7789_CJK_WIDTH * 2U];
+  uint8_t row = 0U;  // 中文说明：用于记录或传递row相关数据的变量
+  uint8_t col = 0U;  // 中文说明：用于记录或传递col相关数据的变量
+  uint8_t row_data[ST7789_CJK_WIDTH * 2U];  // 中文说明：数据缓冲区或数据集合
 
   ST7789_SetWindow(x, y, x + ST7789_CJK_WIDTH - 1U, y + ST7789_CJK_HEIGHT - 1U);
   ST7789_WriteCommand(ST7789_RAMWR);
@@ -881,17 +881,17 @@ static void ST7789_DrawCjkGlyph(uint16_t x, uint16_t y, const ST7789_CjkGlyph_t 
 /* 按内置 5x7 字模绘制放大的单个 ASCII 字符。 */
 static void ST7789_DrawChar(uint16_t x, uint16_t y, char ch, uint16_t fg_color, uint16_t bg_color)
 {
-  uint8_t col = 0;
-  uint8_t row = 0;
-  uint8_t byte = 0;
-  uint8_t scale_x = 0;
-  uint8_t scale_y = 0;
-  uint8_t row_data[ST7789_FONT_WIDTH * ST7789_ASCII_SCALE * 2U];
+  uint8_t col = 0;  // 中文说明：用于记录或传递col相关数据的变量
+  uint8_t row = 0;  // 中文说明：用于记录或传递row相关数据的变量
+  uint8_t byte = 0;  // 中文说明：用于记录或传递byte相关数据的变量
+  uint8_t scale_x = 0;  // 中文说明：用于记录或传递scale x相关数据的变量
+  uint8_t scale_y = 0;  // 中文说明：用于记录或传递scale y相关数据的变量
+  uint8_t row_data[ST7789_FONT_WIDTH * ST7789_ASCII_SCALE * 2U];  // 中文说明：数据缓冲区或数据集合
   uint16_t index = ST7789_CHAR_INDEX(ch);
 
   if (ch < 32 || ch > 126)
   {
-    ch = '?';
+    ch = '?';  // 中文说明：用于记录或传递ch相关数据的变量
     index = ST7789_CHAR_INDEX(ch);
   }
 
@@ -906,10 +906,10 @@ static void ST7789_DrawChar(uint16_t x, uint16_t y, char ch, uint16_t fg_color, 
   {
     for (scale_y = 0U; scale_y < ST7789_ASCII_SCALE; scale_y++)
     {
-      uint8_t pos = 0U;
+      uint8_t pos = 0U;  // 中文说明：用于记录或传递pos相关数据的变量
       for (col = 0U; col < ST7789_FONT_WIDTH; col++)
       {
-        byte = g_font5x7[index * ST7789_FONT_WIDTH + col];
+        byte = g_font5x7[index * ST7789_FONT_WIDTH + col];  // 中文说明：用于记录或传递byte相关数据的变量
         for (scale_x = 0U; scale_x < ST7789_ASCII_SCALE; scale_x++)
         {
           uint16_t color = ((byte >> row) & 0x01U) != 0U ? fg_color : bg_color;
@@ -924,15 +924,15 @@ static void ST7789_DrawChar(uint16_t x, uint16_t y, char ch, uint16_t fg_color, 
   HAL_GPIO_WritePin(TFT_CS_GPIO_Port, TFT_CS_Pin, GPIO_PIN_SET);
 }
 
-#define ST7789_MADCTL 0x36
-#define ST7789_COLMOD 0x3A
-#define ST7789_DISPON 0x29
-#define ST7789_SLPOUT 0x11
-#define ST7789_SWRESET 0x01
-#define ST7789_INVON 0x21
-#define ST7789_NORON 0x13
+#define ST7789_MADCTL 0x36 // 中文说明：ST7789存储访问控制寄存器命令
+#define ST7789_COLMOD 0x3A // 中文说明：ST7789像素格式设置命令
+#define ST7789_DISPON 0x29 // 中文说明：ST7789打开显示命令
+#define ST7789_SLPOUT 0x11 // 中文说明：ST7789退出睡眠命令
+#define ST7789_SWRESET 0x01 // 中文说明：ST7789软件复位命令
+#define ST7789_INVON 0x21 // 中文说明：ST7789开启反色显示命令
+#define ST7789_NORON 0x13 // 中文说明：ST7789正常显示模式命令
 
-#define ST7789_RGB565(r, g, b) ((uint16_t)(((r & 0xF8) << 8) | ((g & 0xFC) << 3) | ((b & 0xF8) >> 3)))
+#define ST7789_RGB565(r, g, b) ((uint16_t)(((r & 0xF8) << 8) | ((g & 0xFC) << 3) | ((b & 0xF8) >> 3))) // 中文说明：将RGB888分量转换为RGB565颜色值
 
 /* 设置命令/数据模式并通过 SPI 阻塞发送数据。 */
 static void ST7789_Send(uint8_t *data, uint16_t len, uint8_t is_data)
@@ -967,12 +967,12 @@ void ST7789_WriteData(uint8_t data)
 /* 设置后续像素写入使用的显示窗口坐标。 */
 void ST7789_SetWindow(uint16_t x0, uint16_t y0, uint16_t x1, uint16_t y1)
 {
-  uint8_t data[4];
+  uint8_t data[4];  // 中文说明：数据缓冲区
 
   data[0] = (x0 >> 8) & 0xFF;
-  data[1] = x0 & 0xFF;
+  data[1] = x0 & 0xFF;  // 中文说明：待发送、接收或解析的数据缓冲区
   data[2] = (x1 >> 8) & 0xFF;
-  data[3] = x1 & 0xFF;
+  data[3] = x1 & 0xFF;  // 中文说明：待发送、接收或解析的数据缓冲区
 
   ST7789_WriteCommand(ST7789_CASET);
   ST7789_WriteData(data[0]);
@@ -981,9 +981,9 @@ void ST7789_SetWindow(uint16_t x0, uint16_t y0, uint16_t x1, uint16_t y1)
   ST7789_WriteData(data[3]);
 
   data[0] = (y0 >> 8) & 0xFF;
-  data[1] = y0 & 0xFF;
+  data[1] = y0 & 0xFF;  // 中文说明：待发送、接收或解析的数据缓冲区
   data[2] = (y1 >> 8) & 0xFF;
-  data[3] = y1 & 0xFF;
+  data[3] = y1 & 0xFF;  // 中文说明：待发送、接收或解析的数据缓冲区
 
   ST7789_WriteCommand(ST7789_RASET);
   ST7789_WriteData(data[0]);
@@ -995,20 +995,20 @@ void ST7789_SetWindow(uint16_t x0, uint16_t y0, uint16_t x1, uint16_t y1)
 /* 以指定 RGB565 颜色填充矩形或缓存矩形绘图命令。 */
 void ST7789_FillRect(uint16_t x, uint16_t y, uint16_t w, uint16_t h, uint16_t color)
 {
-  static uint8_t pixel_buffer[512U];
+  static uint8_t pixel_buffer[512U];  // 中文说明：用于记录或传递pixel buffer相关数据的变量
   uint32_t bytes_remaining = (uint32_t)w * (uint32_t)h * 2U;
-  uint16_t chunk_size = 0U;
-  uint16_t i = 0U;
+  uint16_t chunk_size = 0U;  // 中文说明：用于记录或传递chunk size相关数据的变量
+  uint16_t i = 0U;  // 中文说明：循环计数器
 
   if (w == 0 || h == 0)
   {
-    return;
+    return;  // 中文说明：用于记录或传递return相关数据的变量
   }
 
   if (g_frame_active != 0U)
   {
     ST7789_AppendRectCommand(x, y, w, h, color);
-    return;
+    return;  // 中文说明：用于记录或传递return相关数据的变量
   }
 
   for (i = 0U; i < sizeof(pixel_buffer); i += 2U)
@@ -1028,7 +1028,7 @@ void ST7789_FillRect(uint16_t x, uint16_t y, uint16_t w, uint16_t h, uint16_t co
     chunk_size = (bytes_remaining > sizeof(pixel_buffer)) ?
                  (uint16_t)sizeof(pixel_buffer) : (uint16_t)bytes_remaining;
     ST7789_TransmitDma(pixel_buffer, chunk_size);
-    bytes_remaining -= chunk_size;
+    bytes_remaining -= chunk_size;  // 中文说明：用于记录或传递chunk size相关数据的变量
   }
 
   HAL_GPIO_WritePin(TFT_CS_GPIO_Port, TFT_CS_Pin, GPIO_PIN_SET);
@@ -1040,12 +1040,12 @@ uint8_t ST7789_DrawRleImage(uint16_t x, uint16_t y, uint16_t w, uint16_t h,
                             const uint16_t *palette, uint8_t palette_size,
                             uint8_t palette_index_bits)
 {
-  uint8_t row_data[ST7789_WIDTH * 2U];
+  uint8_t row_data[ST7789_WIDTH * 2U];  // 中文说明：数据缓冲区或数据集合
   uint32_t total_pixels = (uint32_t)w * (uint32_t)h;
-  uint32_t decoded_pixels = 0U;
-  uint32_t offset = 0U;
-  uint16_t column = 0U;
-  uint8_t palette_index_mask = 0U;
+  uint32_t decoded_pixels = 0U;  // 中文说明：用于记录或传递decoded pixels相关数据的变量
+  uint32_t offset = 0U;  // 中文说明：缓冲区偏移量
+  uint16_t column = 0U;  // 中文说明：用于记录或传递column相关数据的变量
+  uint8_t palette_index_mask = 0U;  // 中文说明：状态或使能位掩码
 
   if ((w == 0U) || (h == 0U) || (x >= ST7789_WIDTH) || (y >= ST7789_HEIGHT) ||
       (w > (ST7789_WIDTH - x)) || (h > (ST7789_HEIGHT - y)) ||
@@ -1061,15 +1061,15 @@ uint8_t ST7789_DrawRleImage(uint16_t x, uint16_t y, uint16_t w, uint16_t h,
   palette_index_mask = (uint8_t)((1U << palette_index_bits) - 1U);
   while (offset < rle_size)
   {
-    uint8_t token = rle[offset++];
+    uint8_t token = rle[offset++];  // 中文说明：用于记录或传递token相关数据的变量
     uint32_t run_length = (uint32_t)(token >> palette_index_bits) + 1U;
-    uint8_t palette_index = token & palette_index_mask;
+    uint8_t palette_index = token & palette_index_mask;  // 中文说明：数组或列表索引
 
     if ((palette_index >= palette_size) || (run_length > (total_pixels - decoded_pixels)))
     {
       return 0U;
     }
-    decoded_pixels += run_length;
+    decoded_pixels += run_length;  // 中文说明：压缩像素连续长度
   }
 
   if (decoded_pixels != total_pixels)
@@ -1084,9 +1084,9 @@ uint8_t ST7789_DrawRleImage(uint16_t x, uint16_t y, uint16_t w, uint16_t h,
 
   for (offset = 0U; offset < rle_size; offset++)
   {
-    uint8_t token = rle[offset];
+    uint8_t token = rle[offset];  // 中文说明：用于记录或传递token相关数据的变量
     uint32_t run_length = (uint32_t)(token >> palette_index_bits) + 1U;
-    uint16_t color = palette[token & palette_index_mask];
+    uint16_t color = palette[token & palette_index_mask];  // 中文说明：用于记录或传递color相关数据的变量
 
     while (run_length > 0U)
     {
@@ -1098,7 +1098,7 @@ uint8_t ST7789_DrawRleImage(uint16_t x, uint16_t y, uint16_t w, uint16_t h,
       if (column == w)
       {
         ST7789_TransmitDma(row_data, (uint16_t)(w * 2U));
-        column = 0U;
+        column = 0U;  // 中文说明：用于记录或传递column相关数据的变量
       }
     }
   }
@@ -1110,19 +1110,19 @@ uint8_t ST7789_DrawRleImage(uint16_t x, uint16_t y, uint16_t w, uint16_t h,
 /* 绘制指定半径和颜色的实心圆角矩形。 */
 void ST7789_FillRoundRect(uint16_t x, uint16_t y, uint16_t w, uint16_t h, uint16_t radius, uint16_t color)
 {
-  uint16_t row = 0U;
+  uint16_t row = 0U;  // 中文说明：用于记录或传递row相关数据的变量
 
   if (w == 0U || h == 0U)
   {
-    return;
+    return;  // 中文说明：用于记录或传递return相关数据的变量
   }
   if (radius > w / 2U)
   {
-    radius = w / 2U;
+    radius = w / 2U;  // 中文说明：用于记录或传递radius相关数据的变量
   }
   if (radius > h / 2U)
   {
-    radius = h / 2U;
+    radius = h / 2U;  // 中文说明：用于记录或传递radius相关数据的变量
   }
 
   if (h > 2U * radius)
@@ -1132,9 +1132,9 @@ void ST7789_FillRoundRect(uint16_t x, uint16_t y, uint16_t w, uint16_t h, uint16
 
   for (row = 0U; row < radius; row++)
   {
-    uint16_t inset = 0U;
+    uint16_t inset = 0U;  // 中文说明：用于记录或传递inset相关数据的变量
     uint32_t dy = (uint32_t)(radius - row);
-    uint16_t dx = 0U;
+    uint16_t dx = 0U;  // 中文说明：用于记录或传递dx相关数据的变量
 
     while (dx < radius &&
            ((uint32_t)(dx + 1U) * (dx + 1U) + dy * dy) <= (uint32_t)radius * radius)
@@ -1163,29 +1163,29 @@ void ST7789_DrawPixel(uint16_t x, uint16_t y, uint16_t color)
 /* 绘制支持 UTF-8 中文和 ASCII 的普通字号字符串。 */
 void ST7789_DrawString(uint16_t x, uint16_t y, const char *str, uint16_t fg_color, uint16_t bg_color)
 {
-  uint16_t cursor_x = x;
-  uint16_t i = 0U;
+  uint16_t cursor_x = x;  // 中文说明：用于记录或传递cursor x相关数据的变量
+  uint16_t i = 0U;  // 中文说明：循环计数器
 
   if (str == NULL)
   {
-    return;
+    return;  // 中文说明：用于记录或传递return相关数据的变量
   }
 
   if (g_frame_active != 0U)
   {
     ST7789_AppendTextCommand(x, y, str, fg_color, bg_color,
                              ST7789_ASCII_SCALE * 2U);
-    return;
+    return;  // 中文说明：用于记录或传递return相关数据的变量
   }
 
   while (str[i] != '\0')
   {
-    uint32_t codepoint = 0U;
+    uint32_t codepoint = 0U;  // 中文说明：用于记录或传递codepoint相关数据的变量
     uint8_t is_valid = ST7789_ReadUtf8Codepoint(str, &i, &codepoint);
     if (codepoint < 0x80U)
     {
       ST7789_DrawChar(cursor_x, y, (char)codepoint, fg_color, bg_color);
-      cursor_x += ST7789_ASCII_ADVANCE;
+      cursor_x += ST7789_ASCII_ADVANCE;  // 中文说明：用于记录或传递ST7789 ASCII ADVANCE相关数据的变量
     }
     else
     {
@@ -1198,7 +1198,7 @@ void ST7789_DrawString(uint16_t x, uint16_t y, const char *str, uint16_t fg_colo
       {
         ST7789_DrawChar(cursor_x, y, '?', fg_color, bg_color);
       }
-      cursor_x += ST7789_CJK_WIDTH;
+      cursor_x += ST7789_CJK_WIDTH;  // 中文说明：用于记录或传递ST7789 CJK WIDTH相关数据的变量
     }
   }
 }
@@ -1209,12 +1209,12 @@ void ST7789_DrawStringLarge(uint16_t x, uint16_t y, const char *str,
 {
   if (str == NULL)
   {
-    return;
+    return;  // 中文说明：用于记录或传递return相关数据的变量
   }
   if (g_frame_active == 0U)
   {
     Error_Handler();
-    return;
+    return;  // 中文说明：用于记录或传递return相关数据的变量
   }
   ST7789_AppendTextCommand(x, y, str, fg_color, bg_color, 5U);
 }
@@ -1223,19 +1223,19 @@ void ST7789_DrawStringLarge(uint16_t x, uint16_t y, const char *str,
 void ST7789_DrawBitmap48(uint16_t x, uint16_t y, const uint64_t *rows,
                          uint16_t fg_color, uint16_t bg_color)
 {
-  uint8_t row_data[48U * 2U];
-  uint16_t row = 0U;
+  uint8_t row_data[48U * 2U];  // 中文说明：数据缓冲区或数据集合
+  uint16_t row = 0U;  // 中文说明：用于记录或传递row相关数据的变量
 
   if ((rows == NULL) ||
       (x > ST7789_WIDTH - 48U) || (y > ST7789_HEIGHT - 48U))
   {
-    return;
+    return;  // 中文说明：用于记录或传递return相关数据的变量
   }
 
   if (g_frame_active != 0U)
   {
     ST7789_AppendBitmap48Command(x, y, rows, fg_color, bg_color);
-    return;
+    return;  // 中文说明：用于记录或传递return相关数据的变量
   }
 
   ST7789_SetWindow(x, y, x + 47U, y + 47U);
@@ -1245,13 +1245,13 @@ void ST7789_DrawBitmap48(uint16_t x, uint16_t y, const uint64_t *rows,
 
   for (row = 0U; row < 48U; row++)
   {
-    uint8_t column = 0U;
-    uint16_t offset = 0U;
+    uint8_t column = 0U;  // 中文说明：用于记录或传递column相关数据的变量
+    uint16_t offset = 0U;  // 中文说明：缓冲区偏移量
 
     for (column = 0U; column < 48U; column++)
     {
       uint16_t color = (rows[row] & (1ULL << (47U - column))) != 0ULL ?
-                       fg_color : bg_color;
+                       fg_color : bg_color;  // 中文说明：用于记录或传递bg color相关数据的变量
       row_data[offset++] = (uint8_t)(color >> 8);
       row_data[offset++] = (uint8_t)color;
     }
@@ -1264,8 +1264,8 @@ void ST7789_DrawBitmap48(uint16_t x, uint16_t y, const uint64_t *rows,
 /* 计算普通字号 UTF-8 字符串在屏幕上的显示宽度。 */
 uint16_t ST7789_GetStringWidth(const char *str)
 {
-  uint16_t width = 0U;
-  uint16_t i = 0U;
+  uint16_t width = 0U;  // 中文说明：用于记录或传递width相关数据的变量
+  uint16_t i = 0U;  // 中文说明：循环计数器
 
   if (str == NULL)
   {
@@ -1274,15 +1274,15 @@ uint16_t ST7789_GetStringWidth(const char *str)
 
   while (str[i] != '\0')
   {
-    uint32_t codepoint = 0U;
+    uint32_t codepoint = 0U;  // 中文说明：用于记录或传递codepoint相关数据的变量
     uint8_t is_valid = ST7789_ReadUtf8Codepoint(str, &i, &codepoint);
     if (codepoint < 0x80U)
     {
-      width += ST7789_ASCII_ADVANCE;
+      width += ST7789_ASCII_ADVANCE;  // 中文说明：用于记录或传递ST7789 ASCII ADVANCE相关数据的变量
     }
     else
     {
-      width += ST7789_CJK_WIDTH;
+      width += ST7789_CJK_WIDTH;  // 中文说明：用于记录或传递ST7789 CJK WIDTH相关数据的变量
       (void)is_valid;
     }
   }
@@ -1293,8 +1293,8 @@ uint16_t ST7789_GetStringWidth(const char *str)
 /* 计算大字号 UTF-8 字符串在屏幕上的显示宽度。 */
 uint16_t ST7789_GetLargeStringWidth(const char *str)
 {
-  uint16_t width = 0U;
-  uint16_t i = 0U;
+  uint16_t width = 0U;  // 中文说明：用于记录或传递width相关数据的变量
+  uint16_t i = 0U;  // 中文说明：循环计数器
 
   if (str == NULL)
   {
@@ -1303,7 +1303,7 @@ uint16_t ST7789_GetLargeStringWidth(const char *str)
 
   while (str[i] != '\0')
   {
-    uint32_t codepoint = 0U;
+    uint32_t codepoint = 0U;  // 中文说明：用于记录或传递codepoint相关数据的变量
     (void)ST7789_ReadUtf8Codepoint(str, &i, &codepoint);
     width += (codepoint < 0x80U) ?
              (uint16_t)((ST7789_FONT_WIDTH * 5U + 1U) / 2U + 2U) :
@@ -1315,12 +1315,12 @@ uint16_t ST7789_GetLargeStringWidth(const char *str)
 /* 在给定宽度的区域内水平居中绘制字符串。 */
 void ST7789_DrawCenteredString(uint16_t x, uint16_t y, uint16_t box_w, const char *str, uint16_t fg_color, uint16_t bg_color)
 {
-  uint16_t width = 0U;
-  uint16_t start_x = x;
+  uint16_t width = 0U;  // 中文说明：用于记录或传递width相关数据的变量
+  uint16_t start_x = x;  // 中文说明：用于记录或传递start x相关数据的变量
 
   if (str == NULL)
   {
-    return;
+    return;  // 中文说明：用于记录或传递return相关数据的变量
   }
 
   width = ST7789_GetStringWidth(str);
@@ -1335,7 +1335,7 @@ void ST7789_DrawCenteredString(uint16_t x, uint16_t y, uint16_t box_w, const cha
 /* 将有符号整数转换为文本并绘制到屏幕。 */
 void ST7789_DrawNumber(uint16_t x, uint16_t y, int32_t value, uint16_t fg_color, uint16_t bg_color)
 {
-  char text[16];
+  char text[16];  // 中文说明：用于记录或传递text相关数据的变量
   snprintf(text, sizeof(text), "%ld", (long)value);
   ST7789_DrawString(x, y, text, fg_color, bg_color);
 }

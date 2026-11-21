@@ -55,15 +55,15 @@
 /* Private variables ---------------------------------------------------------*/
 
 /* USER CODE BEGIN PV */
-volatile uint32_t g_ms_tick = 0;
-static volatile uint8_t g_power_fail_pending = 0U;
-static volatile uint8_t g_power_recovery_pending = 0U;
+volatile uint32_t g_ms_tick = 0;  // 中文说明：系统运行毫秒计数
+static volatile uint8_t g_power_fail_pending = 0U;  // 中文说明：掉电故障待处理标志
+static volatile uint8_t g_power_recovery_pending = 0U;  // 中文说明：电源电压恢复待复位标志
 
-#define SYSTEM_IWDG_RELOAD_VALUE 1400U
-#define SYSTEM_IWDG_PRESCALER_DIV128 5U
-#define SYSTEM_IWDG_KEY_UNLOCK 0x5555U
-#define SYSTEM_IWDG_KEY_REFRESH 0xAAAAU
-#define SYSTEM_IWDG_KEY_START 0xCCCCU
+#define SYSTEM_IWDG_RELOAD_VALUE 1400U // 中文说明：独立看门狗重装载值
+#define SYSTEM_IWDG_PRESCALER_DIV128 5U // 中文说明：独立看门狗128分频配置值
+#define SYSTEM_IWDG_KEY_UNLOCK 0x5555U // 中文说明：独立看门狗寄存器解锁键
+#define SYSTEM_IWDG_KEY_REFRESH 0xAAAAU // 中文说明：独立看门狗计数器刷新键
+#define SYSTEM_IWDG_KEY_START 0xCCCCU // 中文说明：独立看门狗启动键
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -118,7 +118,7 @@ int main(void)
   MX_USART1_UART_Init();
   /* USER CODE BEGIN 2 */
   {
-    PWR_PVDTypeDef pvd_config = {0};
+    PWR_PVDTypeDef pvd_config = {0};  // 中文说明：低压检测和中断触发配置
     pvd_config.PVDLevel = PWR_PVDLEVEL_7;
     pvd_config.Mode = PWR_PVD_MODE_IT_RISING_FALLING;
     HAL_PWR_ConfigPVD(&pvd_config);
@@ -149,7 +149,7 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
-    EncoderEvent_t encoder_event = ENCODER_EVENT_NONE;
+    EncoderEvent_t encoder_event = ENCODER_EVENT_NONE;  // 中文说明：本次主循环读取的编码器事件
 
     if (g_power_fail_pending != 0U)
     {
@@ -210,9 +210,9 @@ int main(void)
   */
 void SystemClock_Config(void)
 {
-  RCC_OscInitTypeDef RCC_OscInitStruct = {0};
-  RCC_ClkInitTypeDef RCC_ClkInitStruct = {0};
-  RCC_PeriphCLKInitTypeDef PeriphClkInit = {0};
+  RCC_OscInitTypeDef RCC_OscInitStruct = {0};  // 中文说明：系统振荡器和PLL时钟配置
+  RCC_ClkInitTypeDef RCC_ClkInitStruct = {0};  // 中文说明：系统、AHB和APB总线时钟配置
+  RCC_PeriphCLKInitTypeDef PeriphClkInit = {0};  // 中文说明：外设时钟配置
 
   /** Initializes the RCC Oscillators according to the specified parameters
   * in the RCC_OscInitTypeDef structure.
@@ -254,7 +254,7 @@ void SystemClock_Config(void)
 
 static void System_WatchdogInit(void)
 {
-  uint32_t update_timeout = 0U;
+  uint32_t update_timeout = 0U;  // 中文说明：独立看门狗寄存器更新等待计数
 
   IWDG->KR = SYSTEM_IWDG_KEY_UNLOCK;
   IWDG->PR = SYSTEM_IWDG_PRESCALER_DIV128;
@@ -277,7 +277,7 @@ void System_FaultShutdown(void)
   __DSB();
 }
 
-void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
+void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)  // 中文说明：定时器溢出回调句柄
 {
   /* 使用 TIM4 周期中断累计系统毫秒计数。 */
   if (htim->Instance == TIM4)
@@ -330,7 +330,7 @@ void Error_Handler(void)
   * @param  line: assert_param error line source number
   * @retval None
   */
-void assert_failed(uint8_t *file, uint32_t line)
+void assert_failed(uint8_t *file, uint32_t line)  // 中文说明：断言失败的源文件名和行号
 {
   /* USER CODE BEGIN 6 */
   /* USER CODE END 6 */

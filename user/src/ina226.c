@@ -13,7 +13,7 @@
  */
 
 /* 保存最近一次初始化/探测的结果；成功初始化后由读取接口用于判断传感器是否可用。 */
-static uint8_t g_ina226_connected = 0U;
+static uint8_t g_ina226_connected = 0U;  // 中文说明：INA226传感器是否连接
 
 /* 电流寄存器每个计数对应的安培数；头文件中的配置以微安为单位，故除以 10^6。 */
 static const float g_current_lsb_a = (float)INA226_CURRENT_LSB_UA / 1000000.0f;
@@ -28,7 +28,7 @@ static const float g_power_lsb_w = 25.0f * (float)INA226_CURRENT_LSB_UA / 100000
 static HAL_StatusTypeDef INA226_ReadReg16Raw(uint8_t reg, uint16_t *value)
 {
   /* INA226 每个寄存器占两个字节；先清零，便于避免未初始化数据参与拼接。 */
-  uint8_t raw[2] = {0U, 0U};
+  uint8_t raw[2] = {0U, 0U};  // 中文说明：用于记录或传递raw相关数据的变量
 
   /* 输出指针为空时无法返回读数，按 HAL 约定报告参数错误。 */
   if (value == NULL)
@@ -58,8 +58,8 @@ static HAL_StatusTypeDef INA226_ReadReg16Raw(uint8_t reg, uint16_t *value)
 static uint8_t INA226_WriteReg16Raw(uint8_t reg, uint16_t value)
 {
   /* 发送缓冲区依照 INA226 的高字节在前格式排列。 */
-  uint8_t raw[2];
-  HAL_StatusTypeDef result = HAL_OK;
+  uint8_t raw[2];  // 中文说明：用于记录或传递raw相关数据的变量
+  HAL_StatusTypeDef result = HAL_OK;  // 中文说明：用于记录或传递result相关数据的变量
   raw[0] = (uint8_t)((value >> 8U) & 0xFFU);
   raw[1] = (uint8_t)(value & 0xFFU);
 
@@ -96,40 +96,40 @@ static uint8_t INA226_WriteReg16Raw(uint8_t reg, uint16_t value)
 void INA226_Init(void)
 {
   /* 厂商 ID 读回值用于确认目标设备确为 TI INA226。 */
-  uint16_t man_id = 0U;
+  uint16_t man_id = 0U;  // 中文说明：用于记录或传递man id相关数据的变量
   /* 使用头文件定义的默认测量配置和校准参数。 */
-  uint16_t config = INA226_CONFIG_DEFAULT;
-  HAL_StatusTypeDef result = HAL_OK;
+  uint16_t config = INA226_CONFIG_DEFAULT;  // 中文说明：用于记录或传递config相关数据的变量
+  HAL_StatusTypeDef result = HAL_OK;  // 中文说明：用于记录或传递result相关数据的变量
 
   /* 先确认 I2C 总线上存在响应设备；地址宏使用 HAL 所需的地址格式。 */
   result = HAL_I2C_IsDeviceReady(&hi2c1, INA226_ADDRESS, 2U, 50U);
   if (result != HAL_OK)
   {
-    g_ina226_connected = 0U;
-    return;
+    g_ina226_connected = 0U;  // 中文说明：INA226传感器是否连接
+    return;  // 中文说明：用于记录或传递return相关数据的变量
   }
 
   /* 读取芯片厂商 ID。 */
   result = INA226_ReadReg16Raw(INA226_MANUFACTURER_ID_REG, &man_id);
   if (result != HAL_OK)
   {
-    g_ina226_connected = 0U;
-    return;
+    g_ina226_connected = 0U;  // 中文说明：INA226传感器是否连接
+    return;  // 中文说明：用于记录或传递return相关数据的变量
   }
 
   /* TI 的 INA226 厂商 ID 应为 0x5449；不匹配时不对未知设备写配置。 */
   if (man_id != 0x5449U)
   {
-    g_ina226_connected = 0U;
-    return;
+    g_ina226_connected = 0U;  // 中文说明：INA226传感器是否连接
+    return;  // 中文说明：用于记录或传递return相关数据的变量
   }
 
   /* 配置测量模式、转换时间及平均次数等参数。 */
   result = (HAL_StatusTypeDef)INA226_WriteRegister16(INA226_CONFIG_REG, config);
   if (result != HAL_OK)
   {
-    g_ina226_connected = 0U;
-    return;
+    g_ina226_connected = 0U;  // 中文说明：INA226传感器是否连接
+    return;  // 中文说明：用于记录或传递return相关数据的变量
   }
 
   /* 写入校准寄存器；该值与电流 LSB 配置共同决定电流和功率换算结果。 */
@@ -137,12 +137,12 @@ void INA226_Init(void)
       INA226_CALIBRATION_REG, INA226_CALIBRATION_DEFAULT);
   if (result != HAL_OK)
   {
-    g_ina226_connected = 0U;
-    return;
+    g_ina226_connected = 0U;  // 中文说明：INA226传感器是否连接
+    return;  // 中文说明：用于记录或传递return相关数据的变量
   }
 
   /* 所有初始化步骤完成后才公布传感器可用状态。 */
-  g_ina226_connected = 1U;
+  g_ina226_connected = 1U;  // 中文说明：INA226传感器是否连接
 }
 
 /* 返回 INA226 最近一次初始化/探测所记录的连接状态；非零表示初始化成功。 */
@@ -183,9 +183,9 @@ uint8_t INA226_IsConnected(void)
 HAL_StatusTypeDef INA226_ReadMeasurements(INA226_Measurements_t *measurements)
 {
   /* 三个原始寄存器值均先以无单位的 16 位计数保存。 */
-  uint16_t voltage_raw = 0U;
-  uint16_t current_raw = 0U;
-  uint16_t power_raw = 0U;
+  uint16_t voltage_raw = 0U;  // 中文说明：用于记录或传递voltage raw相关数据的变量
+  uint16_t current_raw = 0U;  // 中文说明：用于记录或传递current raw相关数据的变量
+  uint16_t power_raw = 0U;  // 中文说明：用于记录或传递power raw相关数据的变量
 
   /* 组合读取接口要求有效的输出对象，并要求先成功完成设备初始化。 */
   if ((measurements == NULL) || (g_ina226_connected == 0U))
@@ -232,7 +232,7 @@ HAL_StatusTypeDef INA226_ReadMeasurements(INA226_Measurements_t *measurements)
 uint16_t INA226_ReadRegister16(uint8_t reg)
 {
   /* 默认值也作为底层读取失败时的返回值。 */
-  uint16_t value = 0U;
+  uint16_t value = 0U;  // 中文说明：用于记录或传递value相关数据的变量
   (void)INA226_ReadReg16Raw(reg, &value);
   return value;
 }

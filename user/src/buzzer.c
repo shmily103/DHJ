@@ -13,16 +13,16 @@
  *  - 监控各类状态切换。
  */
 
-static uint32_t g_buzzer_deadline_ms = 0;
-static uint8_t g_buzzer_active = 0;
+static uint32_t g_buzzer_deadline_ms = 0;  // 中文说明：蜂鸣停止时刻（毫秒）
+static uint8_t g_buzzer_active = 0;  // 中文说明：蜂鸣器是否正在响
 
 /* 蜂鸣器不使用 HAL_Delay，避免提示音阻塞控制和界面任务。 */
 /* 初始化蜂鸣器输出和非阻塞提示音状态。 */
 void Buzzer_Init(void)
 {
   HAL_GPIO_WritePin(BUZZER_GPIO_Port, BUZZER_Pin, GPIO_PIN_RESET);
-  g_buzzer_deadline_ms = 0;
-  g_buzzer_active = 0;
+  g_buzzer_deadline_ms = 0;  // 中文说明：蜂鸣停止时刻（毫秒）
+  g_buzzer_active = 0;  // 中文说明：蜂鸣器是否正在响
 }
 
 /*
@@ -41,8 +41,8 @@ void Buzzer_Init(void)
 void Buzzer_Off(void)
 {
   HAL_GPIO_WritePin(BUZZER_GPIO_Port, BUZZER_Pin, GPIO_PIN_RESET);
-  g_buzzer_active = 0;
-  g_buzzer_deadline_ms = 0;
+  g_buzzer_active = 0;  // 中文说明：蜂鸣器是否正在响
+  g_buzzer_deadline_ms = 0;  // 中文说明：蜂鸣停止时刻（毫秒）
 }
 
 /*
@@ -61,7 +61,7 @@ void Buzzer_Off(void)
 void Buzzer_On(void)
 {
   HAL_GPIO_WritePin(BUZZER_GPIO_Port, BUZZER_Pin, GPIO_PIN_SET);
-  g_buzzer_active = 1;
+  g_buzzer_active = 1;  // 中文说明：蜂鸣器是否正在响
 }
 
 /*
@@ -84,7 +84,7 @@ void Buzzer_Beep(uint16_t ms)
   if (ms == 0)
   {
     Buzzer_Off();
-    return;
+    return;  // 中文说明：用于记录或传递return相关数据的变量
   }
 
   g_buzzer_deadline_ms = HAL_GetTick() + ms;
@@ -109,7 +109,7 @@ void Buzzer_Task(void)
 {
   if (g_buzzer_active == 0)
   {
-    return;
+    return;  // 中文说明：用于记录或传递return相关数据的变量
   }
 
   if (g_buzzer_deadline_ms != 0 && (int32_t)(HAL_GetTick() - g_buzzer_deadline_ms) >= 0)

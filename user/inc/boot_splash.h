@@ -1,5 +1,5 @@
 #ifndef USER_INC_BOOT_SPLASH_H_
-#define USER_INC_BOOT_SPLASH_H_
+#define USER_INC_BOOT_SPLASH_H_ // 中文说明：开机画面头文件的包含保护宏
 
 #include <stdint.h>
 

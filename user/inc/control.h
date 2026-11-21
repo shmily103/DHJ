@@ -1,5 +1,5 @@
 #ifndef USER_INC_CONTROL_H_
-#define USER_INC_CONTROL_H_
+#define USER_INC_CONTROL_H_ // 中文说明：控制模块头文件的包含保护宏
 
 #include <stdint.h>
 #include "main.h"
@@ -33,7 +33,7 @@ float Control_GetAdcCellVoltage(uint8_t index);
 uint8_t Control_GetTotalVoltage(float *total_voltage_v);
 uint8_t Control_GetOvervoltageCell(uint8_t *cell_index,
                                    float *cell_voltage_v,
-                                   float *limit_voltage_v);
+                                   float *limit_voltage_v);  // 中文说明：输出过压单体序号、电压和限值
 float Control_GetCurrentA(void);
 uint8_t Control_IsChargeSafe(void);
 uint8_t Control_GetBalanceMask(void);
