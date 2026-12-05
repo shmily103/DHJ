@@ -1112,7 +1112,7 @@ void TftUi_DrawHome(void)
     TftUi_DrawHomeBackground();
     ST7789_DrawString(4U, TFT_HOME_FOOTER_TOP + 48U, "电压",
                       TFT_UI_COLOR_CARD_LABEL, TFT_UI_COLOR_BACKGROUND);
-    ST7789_DrawString(228U, TFT_HOME_FOOTER_TOP + 48U, "焊能",
+    ST7789_DrawString(222U, TFT_HOME_FOOTER_TOP + 48U, "焊能",
                       TFT_UI_COLOR_CARD_LABEL, TFT_UI_COLOR_BACKGROUND);
   }
 
@@ -1255,7 +1255,7 @@ void TftUi_DrawHome(void)
   {
     uint16_t power_color = (charging_active != 0U) ?
                            TFT_UI_COLOR_CHARGING : TFT_UI_COLOR_CARD_LABEL;  // 中文说明：用于记录或传递TFT UI COLOR CARD LABEL相关数据的变量
-    ST7789_DrawString(124U, TFT_HOME_FOOTER_TOP + 48U, "功率",
+    ST7789_DrawString(120U, TFT_HOME_FOOTER_TOP + 48U, "功率",
                       power_color, TFT_UI_COLOR_BACKGROUND);
     ST7789_DrawString(204U, TFT_HOME_FOOTER_TOP + 48U, "W",
                       power_color, TFT_UI_COLOR_BACKGROUND);

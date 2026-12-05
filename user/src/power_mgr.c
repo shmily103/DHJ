@@ -24,13 +24,16 @@
 #define POWER_MGR_DEVICE_RETRY_PERIOD_MS  1000U     // 中文说明：INA226设备重试初始化周期（毫秒）
 #define POWER_MGR_NEGATIVE_CURRENT_MS      100U     // 中文说明：负电流持续判定时间（毫秒）
 #define POWER_MGR_MEASUREMENT_MAX_AGE_MS   100U     // 中文说明：测量数据有效的最长保留时间（毫秒）
-#define POWER_MGR_PPS_SETTLE_MS             100U     // 中文说明：PPS电压稳定等待时间（毫秒）
+#define POWER_MGR_PPS_STABILITY_TIMEOUT_MS  2000U    // 中文说明：PPS电压稳定确认超时时间（毫秒）
+#define POWER_MGR_PPS_STABILITY_SAMPLE_COUNT 5U      // 中文说明：判定PPS稳定所需的连续采样数
+#define POWER_MGR_PPS_STABILITY_SPREAD_V     0.10f   // 中文说明：稳定采样窗口允许的最大电压跨度（伏特）
+#define POWER_MGR_PPS_STABILITY_RETRY_COUNT  3U      // 中文说明：PPS稳定确认失败后的重协商次数
 #define POWER_MGR_PPS_RAMP_PERIOD_MS       500U     // 中文说明：PPS电压爬坡调节周期（毫秒）
 #define POWER_MGR_CURRENT_DEADBAND_A       0.10f    // 中文说明：PPS电流调节死区（安培）
 #define POWER_MGR_MAX_PPS_APDOS (CH224A_POWER_DATA_SIZE / 4U) // 中文说明：PPS能力档位的最大数量
-#define POWER_MGR_SOURCE_CURRENT_MARGIN     0.80f   // 中文说明：电源最大电流的安全裕量系数
-#define POWER_MGR_SOURCE_OVERCURRENT_MARGIN 0.90f   // 中文说明：过流保护阈值相对源最大电流的系数
-#define POWER_MGR_COMPLETE_RECHARGE_HYST_V  0.10f   // 中文说明：完成充电后重新充电的电压回差（伏特）
+#define POWER_MGR_SOURCE_CURRENT_MARGIN     0.85f   // 中文说明：电源最大电流的安全裕量系数
+#define POWER_MGR_SOURCE_OVERCURRENT_MARGIN 0.95f   // 中文说明：过流保护阈值相对源最大电流的系数
+#define POWER_MGR_COMPLETE_RECHARGE_HYST_V  0.20f   // 中文说明：完成充电后重新充电的电压回差（伏特）
 #define POWER_MGR_OVERVOLTAGE_RECOVERY_HYST_V 0.01f // 中文说明：过压恢复判断的电压回差（伏特）
 #define POWER_MGR_OVERVOLTAGE_RECOVERY_MS    500U   // 中文说明：单体过压恢复所需的持续时间（毫秒）
 #define POWER_MGR_PPS_STEP_MV              100U     // 中文说明：PPS电压调节步进（毫伏）
@@ -38,7 +41,7 @@
 #define POWER_MGR_PPS_MAX_MV              11500U    // 中文说明：允许请求的最高PPS电压（毫伏）
 #define POWER_MGR_LOW_VOLTAGE_DUTY_PERCENT   10U    // 中文说明：低压模式初始占空比（百分比）
 #define POWER_MGR_LOW_VOLTAGE_DUTY_STEP       1U    // 中文说明：低压模式占空比调节步进（百分比）
-#define POWER_MGR_LOW_VOLTAGE_SOURCE_MARGIN 0.50f   // 中文说明：低压模式下源电流的安全裕量系数
+#define POWER_MGR_LOW_VOLTAGE_SOURCE_MARGIN 0.30f   // 中文说明：低压模式下源电流的安全裕量系数
 
 static PowerMgr_Status_t g_status = {0};  // 中文说明：电源管理模块状态汇总
 static uint32_t g_last_sample_ms = 0U;  // 中文说明：上次INA226采样时刻（毫秒）
@@ -48,7 +51,6 @@ static uint32_t g_negative_since_ms = 0U;  // 中文说明：负电流连续出�
 static uint32_t g_last_current_sample_ms = 0U;  // 中文说明：上次有效电流采样时刻（毫秒）
 static uint32_t g_last_ramp_sample_ms = 0U;  // 中文说明：上次参与PPS爬坡判断的测量时刻（毫秒）
 static uint32_t g_pps_request_ms = 0U;  // 中文说明：最近一次PPS电压请求时刻（毫秒）
-static uint32_t g_pps_settle_since_ms = 0U;  // 中文说明：PPS电压稳定跟踪起始时刻（毫秒）
 static uint32_t g_pps_settle_sample_ms = 0U;  // 中文说明：PPS稳定判断的最近采样时刻（毫秒）
 static uint32_t g_last_ramp_ms = 0U;  // 中文说明：上次PPS电压爬坡时刻（毫秒）
 static uint32_t g_low_voltage_control_sample_ms = 0U;
@@ -61,7 +63,12 @@ static uint8_t g_calibration_inhibit = 0U;  // 中文说明：校准期间是否
 static uint8_t g_calibration_charge_active = 0U;  // 中文说明：容量校准充电是否正在进行
 static uint8_t g_negotiation_started = 0U;  // 中文说明：PPS协商是否已经开始
 static uint8_t g_negative_current_tracking = 0U;  // 中文说明：负电流持续状态是否正在跟踪
-static uint8_t g_pps_settle_tracking = 0U;  // 中文说明：PPS电压稳定状态是否正在跟踪
+static float g_pps_settle_voltage_samples[POWER_MGR_PPS_STABILITY_SAMPLE_COUNT] = {0.0f};
+static uint8_t g_pps_settle_voltage_sample_count = 0U;
+static uint8_t g_pps_settle_voltage_sample_index = 0U;
+static uint8_t g_pps_stability_pending = 0U;
+static uint8_t g_pps_stability_retry_count = 0U;
+static uint8_t g_pps_stability_failed = 0U;
 static uint8_t g_cell_overvoltage_latched = 0U;  // 中文说明：单体过压保护是否已锁存
 static uint8_t g_cell_overvoltage_recovery_tracking = 0U;  // 中文说明：单体过压恢复状态是否正在跟踪
 static uint8_t g_pps_warning_shown = 0U;  // 中文说明：PPS协议电源警告是否已显示
@@ -84,6 +91,10 @@ static void PowerMgr_ApplyChargeOutput(uint8_t enabled);
 static void PowerMgr_AdjustLowVoltageDuty(float current_a,
                                           float target_current_a,
                                           uint32_t sample_ms);
+static void PowerMgr_ResetPpsStabilitySamples(void);
+static uint8_t PowerMgr_IsPpsVoltageStable(void);
+static uint8_t PowerMgr_HandlePpsStabilityFailure(void);
+static uint8_t PowerMgr_HandlePpsStabilityTimeout(uint32_t now);
 static uint8_t PowerMgr_GetPpsCurrentLimitMa(uint16_t voltage_mv,
                                              uint16_t *current_ma);  // 中文说明：当前PPS电流上限输出（毫安）
 
@@ -339,6 +350,41 @@ static void PowerMgr_AdjustLowVoltageDuty(float current_a,
   PowerMgr_ApplyChargeOutput(1U);
 }
 
+static void PowerMgr_ResetPpsStabilitySamples(void)
+{
+  g_pps_settle_sample_ms = 0U;
+  g_pps_settle_voltage_sample_count = 0U;
+  g_pps_settle_voltage_sample_index = 0U;
+}
+
+static uint8_t PowerMgr_IsPpsVoltageStable(void)
+{
+  float minimum_voltage_v = g_pps_settle_voltage_samples[0];
+  float maximum_voltage_v = g_pps_settle_voltage_samples[0];
+  uint8_t i = 0U;
+
+  if (g_pps_settle_voltage_sample_count <
+      POWER_MGR_PPS_STABILITY_SAMPLE_COUNT)
+  {
+    return 0U;
+  }
+
+  for (i = 1U; i < POWER_MGR_PPS_STABILITY_SAMPLE_COUNT; i++)
+  {
+    if (g_pps_settle_voltage_samples[i] < minimum_voltage_v)
+    {
+      minimum_voltage_v = g_pps_settle_voltage_samples[i];
+    }
+    if (g_pps_settle_voltage_samples[i] > maximum_voltage_v)
+    {
+      maximum_voltage_v = g_pps_settle_voltage_samples[i];
+    }
+  }
+
+  return ((maximum_voltage_v - minimum_voltage_v) <=
+          POWER_MGR_PPS_STABILITY_SPREAD_V) ? 1U : 0U;
+}
+
 /*
  * PowerMgr_RequestPps
  * ------------------------------------------------------------
@@ -363,14 +409,15 @@ static uint8_t PowerMgr_RequestPps(uint16_t voltage_mv)
   if (CH224A_RequestPPSVoltage(ch224a_dev.i2c_addr, voltage_mv) != HAL_OK)
   {
     g_negotiation_started = 0U;  // 中文说明：PPS协商是否已经开始
-    g_pps_settle_tracking = 0U;  // 中文说明：PPS电压稳定状态是否正在跟踪
+    g_pps_stability_pending = 0U;
+    PowerMgr_ResetPpsStabilitySamples();
     return 0U;
   }
 
   g_status.pps_voltage_mv = voltage_mv;  // 中文说明：当前请求的PPS电压（毫伏）
   g_pps_request_ms = HAL_GetTick();
-  g_pps_settle_tracking = 0U;  // 中文说明：PPS电压稳定状态是否正在跟踪
-  g_pps_settle_sample_ms = 0U;  // 中文说明：PPS稳定判断的最近采样时刻（毫秒）
+  g_pps_stability_pending = 1U;
+  PowerMgr_ResetPpsStabilitySamples();
   return 1U;
 }
 
@@ -393,11 +440,38 @@ static void PowerMgr_ResetNegotiation(void)
   g_negotiation_started = 0U;  // 中文说明：PPS协商是否已经开始
   g_initial_voltage_mv = 0U;  // 中文说明：PPS协商开始时的电压（毫伏）
   g_status.pps_voltage_mv = 0U;  // 中文说明：当前请求的PPS电压（毫伏）
-  g_pps_settle_tracking = 0U;  // 中文说明：PPS电压稳定状态是否正在跟踪
-  g_pps_settle_sample_ms = 0U;  // 中文说明：PPS稳定判断的最近采样时刻（毫秒）
+  g_pps_stability_pending = 0U;
+  PowerMgr_ResetPpsStabilitySamples();
   g_last_ramp_sample_ms = 0U;  // 中文说明：上次参与PPS爬坡判断的测量时刻（毫秒）
   g_low_voltage_control_sample_ms = 0U;
   g_negative_current_tracking = 0U;  // 中文说明：负电流持续状态是否正在跟踪
+}
+
+static uint8_t PowerMgr_HandlePpsStabilityFailure(void)
+{
+  PowerMgr_SetChargeOutput(0U);
+  if (g_pps_stability_retry_count < POWER_MGR_PPS_STABILITY_RETRY_COUNT)
+  {
+    g_pps_stability_retry_count++;
+    PowerMgr_SetChargeState(POWER_MGR_CHARGE_WAIT_SOURCE);
+    return 1U;
+  }
+
+  g_pps_stability_failed = 1U;
+  PowerMgr_SetChargeState(POWER_MGR_CHARGE_WAIT_SOURCE);
+  TftUi_NotifyMessage("PPS电压未稳定，充电已停止", 3000U);
+  return 1U;
+}
+
+static uint8_t PowerMgr_HandlePpsStabilityTimeout(uint32_t now)
+{
+  if ((uint32_t)(now - g_pps_request_ms) <
+      POWER_MGR_PPS_STABILITY_TIMEOUT_MS)
+  {
+    return 0U;
+  }
+
+  return PowerMgr_HandlePpsStabilityFailure();
 }
 
 static uint8_t PowerMgr_ControlCurrent(uint32_t now, float capacitor_voltage_v,
@@ -499,8 +573,10 @@ void PowerMgr_Init(void)
   g_last_current_sample_ms = 0U;  // 中文说明：上次有效电流采样时刻（毫秒）
   g_last_ramp_sample_ms = 0U;  // 中文说明：上次参与PPS爬坡判断的测量时刻（毫秒）
   g_pps_request_ms = 0U;  // 中文说明：最近一次PPS电压请求时刻（毫秒）
-  g_pps_settle_since_ms = 0U;  // 中文说明：PPS电压稳定跟踪起始时刻（毫秒）
-  g_pps_settle_sample_ms = 0U;  // 中文说明：PPS稳定判断的最近采样时刻（毫秒）
+  PowerMgr_ResetPpsStabilitySamples();
+  g_pps_stability_pending = 0U;
+  g_pps_stability_retry_count = 0U;
+  g_pps_stability_failed = 0U;
   g_last_ramp_ms = 0U;  // 中文说明：上次PPS电压爬坡时刻（毫秒）
   g_source_connected_since_ms = 0U;  // 中文说明：外部电源接通起始时刻（毫秒）
   g_initial_voltage_mv = 0U;  // 中文说明：PPS协商开始时的电压（毫伏）
@@ -510,7 +586,6 @@ void PowerMgr_Init(void)
   g_calibration_charge_active = 0U;  // 中文说明：容量校准充电是否正在进行
   g_negotiation_started = 0U;  // 中文说明：PPS协商是否已经开始
   g_negative_current_tracking = 0U;  // 中文说明：负电流持续状态是否正在跟踪
-  g_pps_settle_tracking = 0U;  // 中文说明：PPS电压稳定状态是否正在跟踪
   g_cell_overvoltage_latched = 0U;  // 中文说明：单体过压保护是否已锁存
   g_cell_overvoltage_recovery_tracking = 0U;  // 中文说明：单体过压恢复状态是否正在跟踪
   g_cell_overvoltage_recovery_since_ms = 0U;  // 中文说明：单体过压恢复计时起点（毫秒）
@@ -890,14 +965,23 @@ void PowerMgr_ChargeTask(void)
       ((g_calibration_inhibit != 0U) &&
        (calibration_charge_active == 0U)))
   {
+    g_pps_stability_retry_count = 0U;
+    g_pps_stability_failed = 0U;
     PowerMgr_SetChargeOutput(0U);
     PowerMgr_ResetNegotiation();
     PowerMgr_SetChargeState(POWER_MGR_CHARGE_DISABLED);
     return;  // 中文说明：用于记录或传递return相关数据的变量
   }
 
+  if (g_pps_stability_failed != 0U)
+  {
+    PowerMgr_SetChargeState(POWER_MGR_CHARGE_WAIT_SOURCE);
+    return;  // 中文说明：用于记录或传递return相关数据的变量
+  }
+
   if (capacitor_voltage_valid == 0U)
   {
+    g_pps_stability_retry_count = 0U;
     PowerMgr_SetChargeOutput(0U);
     PowerMgr_ResetNegotiation();
     PowerMgr_SetChargeState(POWER_MGR_CHARGE_WAIT_SOURCE);
@@ -992,6 +1076,11 @@ void PowerMgr_ChargeTask(void)
 
   if (g_status.ch224a_connected == 0U)
   {
+    if (g_pps_stability_pending != 0U)
+    {
+      (void)PowerMgr_HandlePpsStabilityFailure();
+      return;  // 中文说明：用于记录或传递return相关数据的变量
+    }
     PowerMgr_ResetNegotiation();
     PowerMgr_SetChargeState(POWER_MGR_CHARGE_WAIT_SOURCE);
     return;  // 中文说明：用于记录或传递return相关数据的变量
@@ -1001,6 +1090,16 @@ void PowerMgr_ChargeTask(void)
       ((uint32_t)(now - g_status.measurement_tick_ms) >
        POWER_MGR_MEASUREMENT_MAX_AGE_MS))
   {
+    if (g_pps_stability_pending != 0U)
+    {
+      if (PowerMgr_HandlePpsStabilityTimeout(now) != 0U)
+      {
+        return;  // 中文说明：用于记录或传递return相关数据的变量
+      }
+      PowerMgr_SetChargeState(POWER_MGR_CHARGE_NEGOTIATING);
+      return;  // 中文说明：用于记录或传递return相关数据的变量
+    }
+
     PowerMgr_SetChargeState(POWER_MGR_CHARGE_WAIT_SOURCE);
     return;  // 中文说明：用于记录或传递return相关数据的变量
   }
@@ -1023,27 +1122,45 @@ void PowerMgr_ChargeTask(void)
       ((uint32_t)(g_status.measurement_tick_ms - g_pps_request_ms) >=
        0x80000000UL))
   {
-    g_pps_settle_tracking = 0U;  // 中文说明：PPS电压稳定状态是否正在跟踪
-    g_pps_settle_sample_ms = 0U;  // 中文说明：PPS稳定判断的最近采样时刻（毫秒）
+    if (PowerMgr_HandlePpsStabilityTimeout(now) != 0U)
+    {
+      return;  // 中文说明：用于记录或传递return相关数据的变量
+    }
     PowerMgr_SetChargeState(POWER_MGR_CHARGE_NEGOTIATING);
     return;  // 中文说明：用于记录或传递return相关数据的变量
   }
 
   if (g_status.measurement_tick_ms == g_pps_settle_sample_ms)
   {
+    if (PowerMgr_HandlePpsStabilityTimeout(now) != 0U)
+    {
+      return;  // 中文说明：用于记录或传递return相关数据的变量
+    }
     PowerMgr_SetChargeState(POWER_MGR_CHARGE_NEGOTIATING);
     return;  // 中文说明：用于记录或传递return相关数据的变量
   }
   g_pps_settle_sample_ms = g_status.measurement_tick_ms;  // 中文说明：PPS稳定判断的最近采样时刻（毫秒）
 
-  if (g_pps_settle_tracking == 0U)
+  g_pps_settle_voltage_samples[g_pps_settle_voltage_sample_index] =
+      g_status.input_voltage_v;
+  g_pps_settle_voltage_sample_index++;
+  if (g_pps_settle_voltage_sample_index >=
+      POWER_MGR_PPS_STABILITY_SAMPLE_COUNT)
   {
-    g_pps_settle_since_ms = g_status.measurement_tick_ms;  // 中文说明：PPS电压稳定跟踪起始时刻（毫秒）
-    g_pps_settle_tracking = 1U;  // 中文说明：PPS电压稳定状态是否正在跟踪
+    g_pps_settle_voltage_sample_index = 0U;
   }
-  else if ((uint32_t)(g_status.measurement_tick_ms - g_pps_settle_since_ms) <
-           POWER_MGR_PPS_SETTLE_MS)
+  if (g_pps_settle_voltage_sample_count <
+      POWER_MGR_PPS_STABILITY_SAMPLE_COUNT)
   {
+    g_pps_settle_voltage_sample_count++;
+  }
+
+  if (PowerMgr_IsPpsVoltageStable() == 0U)
+  {
+    if (PowerMgr_HandlePpsStabilityTimeout(now) != 0U)
+    {
+      return;  // 中文说明：用于记录或传递return相关数据的变量
+    }
     PowerMgr_SetChargeState(POWER_MGR_CHARGE_NEGOTIATING);
     return;  // 中文说明：用于记录或传递return相关数据的变量
   }
@@ -1054,6 +1171,9 @@ void PowerMgr_ChargeTask(void)
     return;  // 中文说明：用于记录或传递return相关数据的变量
   }
 
+  g_pps_stability_retry_count = 0U;
+  g_pps_stability_failed = 0U;
+  g_pps_stability_pending = 0U;
   PowerMgr_SetChargeOutput(1U);
   PowerMgr_SetChargeState((capacitor_voltage_v >= target_voltage_v) ?
                           POWER_MGR_CHARGE_CV : POWER_MGR_CHARGE_CC);
