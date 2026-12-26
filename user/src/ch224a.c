@@ -4,20 +4,16 @@
 /*
  * ch224a.c
  * ------------------------------------------------------------
- * CH224A 协议控制器实现：用于探测并驱动 USB-PD / PPS 供电端的
- * 状态协商。
+ * CH224A 协议控制器实现：用于探测 USB-PD供电端并请求固定PDO。
  *
  * 在主系统中，CH224A 主要负责两件事：
  *   1. 检测外部电源是否存在并识别其地址；
- *   2. 按系统要求发送 PPS 电压请求，以适配不同输入源和负载。
+ *   2. 按系统要求发送固定 PDO 电压请求，以适配不同输入源和负载。
  * 这些动作都通过 I2C 访问芯片寄存器实现，隐藏了细节，避免上层
  * 代码被协议位域与寄存器布局污染。
  */
 
-#define CH224A_VOLTAGE_PPS 6U // 中文说明：CH224A的PPS电压请求模式标识
-
 ch224a_device_t ch224a_dev = {0};  // 中文说明：用于记录或传递ch224a dev相关数据的变量
-static uint8_t g_pps_mode_active = 0U;  // 中文说明：PPS充电模式是否正在运行
 
 /*
  * CH224A_ReadRegister8
@@ -55,7 +51,7 @@ static uint8_t CH224A_ReadRegister8(uint8_t addr, uint8_t reg, uint8_t *value)
  *
  * 这个函数用于：
  *   - 请求电源协议控制字；
- *   - 发送 PPS 目标电压设置；
+ *   - 请求固定 PDO 电压；
  *   - 控制协议状态转换。
  *
  * 写入失败时不尝试“猜测”是否成功，而是直接恢复 I2C 总线并
@@ -82,7 +78,6 @@ static uint8_t CH224A_WriteRegister8(uint8_t addr, uint8_t reg, uint8_t value)
  *   - 清空 ch224a_dev 的所有状态；
  *   - 设置默认地址为 CH224A_ADDR_1；
  *   - 把设备状态重置为 DISCONNECTED；
- *   - 清除 PPS 模式标志位。
  *
  * 它不执行真正的 I2C 设备探测，而是为后续 DetectDevice() 做准备，
  * 让上层在首次启动时能安全地重新初始化协议状态。
@@ -92,7 +87,6 @@ void CH224A_Init(void)
   memset(&ch224a_dev, 0, sizeof(ch224a_dev));
   ch224a_dev.i2c_addr = CH224A_ADDR_1;  // 中文说明：I2C设备地址
   ch224a_dev.state = DEVICE_STATE_DISCONNECTED;  // 中文说明：用于记录或传递state相关数据的变量
-  g_pps_mode_active = 0U;  // 中文说明：PPS充电模式是否正在运行
 }
 
 /*
@@ -120,8 +114,6 @@ uint8_t CH224A_IsConnected(void)
  *   - 若两者都失败，则清空状态，并回退到 DISCONNECTED。
  *
  * 成功后，状态寄存器中的 protocol_status 被保存，并视协议状态
- * 是否处于非 PPS 模式决定是否关闭 g_pps_mode_active。这个步骤能
- * 让后继的电压请求逻辑知道当前是否已经在特定供电协商模式中。
  */
 uint8_t CH224A_DetectDevice(void)
 {
@@ -139,15 +131,10 @@ uint8_t CH224A_DetectDevice(void)
   {
     ch224a_dev.state = DEVICE_STATE_DISCONNECTED;  // 中文说明：用于记录或传递state相关数据的变量
     ch224a_dev.protocol_status = 0U;  // 中文说明：CH224A协议状态标志
-    g_pps_mode_active = 0U;  // 中文说明：PPS充电模式是否正在运行
     return 0U;
   }
 
   ch224a_dev.protocol_status = status;  // 中文说明：CH224A协议状态标志
-  if ((status & 0x18U) == 0U)
-  {
-    g_pps_mode_active = 0U;  // 中文说明：PPS充电模式是否正在运行
-  }
   ch224a_dev.state = DEVICE_STATE_CONNECTED;  // 中文说明：用于记录或传递state相关数据的变量
   return 1U;
 }
@@ -214,50 +201,17 @@ HAL_StatusTypeDef CH224A_ReadPowerData(uint8_t *data)
   return HAL_OK;
 }
 
-/*
- * CH224A_RequestPPSVoltage
- * ------------------------------------------------------------
- * 向 CH224A 请求指定的 PPS 电压。
- *
- * 该函数会先确保电压值属于合法范围：
- *   - 最低 3300 mV；
- *   - 最高 12000 mV；
- *   - 必须为 100 mV 的整数倍。
- *
- * 之后它会：
- *   1. 将电压转换为 100 mV 单位的寄存器值；
- *   2. 向 PPS 电压寄存器写入目标值；
- *   3. 若还未进入 PPS 模式，则额外写入电压控制寄存器，反映
- *      “使用 PPS 协议”模式。
- *
- * 如果任何一步失败，函数返回 HAL_ERROR，调用者可决定重试或中止
- * 充电/协商流程；这样能避免错误需求继续驱动电源端。
- */
-HAL_StatusTypeDef CH224A_RequestPPSVoltage(uint8_t addr, uint16_t voltage_mv)
+HAL_StatusTypeDef CH224A_RequestFixedPdo(uint8_t addr, uint8_t pdo_code)
 {
-  uint8_t voltage_100mv = 0U;  // 中文说明：用于记录或传递voltage 100mv相关数据的变量
-
-  if ((voltage_mv < CH224A_PPS_MIN_VOLTAGE_MV) ||
-      (voltage_mv > CH224A_PPS_MAX_VOLTAGE_MV) ||
-      ((voltage_mv % 100U) != 0U))
+  if (pdo_code > 5U)
   {
     return HAL_ERROR;
   }
-
-  voltage_100mv = (uint8_t)(voltage_mv / 100U);
-  if (CH224A_WriteRegister8(addr, CH224A_REG_PPS_VOLTAGE,
-                            voltage_100mv) != HAL_OK)
+  if (CH224A_WriteRegister8(addr, CH224A_REG_VOLTAGE_CTRL,
+                            pdo_code) != HAL_OK)
   {
     return HAL_ERROR;
   }
-  if ((g_pps_mode_active == 0U) &&
-      (CH224A_WriteRegister8(addr, CH224A_REG_VOLTAGE_CTRL,
-                             CH224A_VOLTAGE_PPS) != HAL_OK))
-  {
-    return HAL_ERROR;
-  }
-
-  g_pps_mode_active = 1U;  // 中文说明：PPS充电模式是否正在运行
-  ch224a_dev.state = DEVICE_STATE_NEGOTIATING;  // 中文说明：用于记录或传递state相关数据的变量
+  ch224a_dev.state = DEVICE_STATE_NEGOTIATING;
   return HAL_OK;
 }

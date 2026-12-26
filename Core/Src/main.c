@@ -210,9 +210,9 @@ int main(void)
   */
 void SystemClock_Config(void)
 {
-  RCC_OscInitTypeDef RCC_OscInitStruct = {0};  // 中文说明：系统振荡器和PLL时钟配置
-  RCC_ClkInitTypeDef RCC_ClkInitStruct = {0};  // 中文说明：系统、AHB和APB总线时钟配置
-  RCC_PeriphCLKInitTypeDef PeriphClkInit = {0};  // 中文说明：外设时钟配置
+  RCC_OscInitTypeDef RCC_OscInitStruct = {0};
+  RCC_ClkInitTypeDef RCC_ClkInitStruct = {0};
+  RCC_PeriphCLKInitTypeDef PeriphClkInit = {0};
 
   /** Initializes the RCC Oscillators according to the specified parameters
   * in the RCC_OscInitTypeDef structure.
@@ -330,7 +330,7 @@ void Error_Handler(void)
   * @param  line: assert_param error line source number
   * @retval None
   */
-void assert_failed(uint8_t *file, uint32_t line)  // 中文说明：断言失败的源文件名和行号
+void assert_failed(uint8_t *file, uint32_t line)
 {
   /* USER CODE BEGIN 6 */
   /* USER CODE END 6 */

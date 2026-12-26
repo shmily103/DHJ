@@ -51,7 +51,7 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     ${CMAKE_SOURCE_DIR}/user/src/st7789.c
     ${CMAKE_SOURCE_DIR}/user/src/control.c
     ${CMAKE_SOURCE_DIR}/user/src/ch224a.c
-    ${CMAKE_SOURCE_DIR}/user/src/ina226.c
+    ${CMAKE_SOURCE_DIR}/user/src/bq25792.c
     ${CMAKE_SOURCE_DIR}/user/src/power_mgr.c
 )
 

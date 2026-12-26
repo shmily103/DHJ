@@ -4,8 +4,8 @@
 #include "buzzer.h"
 #include "adc.h"
 #include "tim.h"
-#include "ina226.h"
 #include "power_mgr.h"
+#include "bq25792.h"
 
 /*
  * control.c
@@ -16,7 +16,7 @@
  * 例如：
  *   - 根据电压水平判断是否触发均衡；
  *   - 根据工艺参数控制点焊脉冲；
- *   - 根据 ADC 和 INA226 测量数据做安全熔断；
+ *   - 根据 ADC 和 BQ25792 测量数据做安全熔断；
  *   - 处理触摸和校准流程。
  *
  * 它会在主循环中周期扫描，以保证所有设备状态都在最短时间内反映。
@@ -507,7 +507,7 @@ static void Control_CapacityCalibrationTask(uint32_t now)
     if (PowerMgr_StartCalibrationCharge(g_capacity_end_threshold_v,
                                         CALIBRATION_CURRENT_A) == 0U)
     {
-      Control_CalibrationFinish("充电器或INA226不可用");
+      Control_CalibrationFinish("充电器或BQ25792不可用");
       return;  // 中文说明：用于记录或传递return相关数据的变量
     }
     g_calibration_phase = CONTROL_CALIBRATION_CAPACITOR_CHARGE;  // 中文说明：当前校准状态机阶段
@@ -531,11 +531,11 @@ static void Control_CapacityCalibrationTask(uint32_t now)
   }
 
   PowerMgr_GetStatus(&status);
-  if ((status.ina226_connected == 0U) ||
+  if ((status.bq25792_connected == 0U) ||
       (status.measurement_valid == 0U) ||
       ((uint32_t)(now - status.measurement_tick_ms) > 500U))
   {
-    Control_CalibrationFinish("INA226测量失效，校准中止");
+    Control_CalibrationFinish("BQ25792测量失效，校准中止");
     return;  // 中文说明：用于记录或传递return相关数据的变量
   }
 
@@ -1144,10 +1144,6 @@ static void Control_UpdateMeasurements(uint32_t now)
     {
       g_current_a = power_status.input_current_a;  // 中文说明：实时测量电流（安培）
     }
-    else if (INA226_IsConnected() != 0U)
-    {
-      g_current_a = INA226_ReadCurrentA();
-    }
     else
     {
       g_current_a = 0.0f;  // 中文说明：实时测量电流（安培）
@@ -1246,7 +1242,7 @@ static void Control_UpdateMeasurements(uint32_t now)
  *   - 电池/电容组电压采样有效；
  *   - 配置参数合法并在安全范围内。
  *
- * 对于容量校准，需要确认外部电源和 INA226 采样有效；
+ * 对于容量校准，需要确认外部电源和 BQ25792 采样有效；
  * 对于压降校准，则要求先准备稳定 ADC 平均采样，再确认电压处在
  * 正常的基准区间。成功后会切换到 g_calibration_phase 状态机，
  * 并把界面切换到相应的显示状态。
@@ -1292,7 +1288,7 @@ uint8_t Control_StartCalibration(TftUiCalibrationType_t type)
       return 0U;
     }
     if ((power_status.ch224a_connected == 0U) ||
-        (power_status.ina226_connected == 0U) ||
+        (power_status.bq25792_connected == 0U) ||
         (power_status.measurement_valid == 0U) ||
         ((uint32_t)(now - power_status.measurement_tick_ms) > 500U))
     {
@@ -1383,7 +1379,8 @@ void Control_CancelCalibration(void)
 /* 电源故障时立即关闭充电、均衡、点焊和背光输出。 */
 void Control_PowerFailShutdown(void)
 {
-  __HAL_TIM_SET_COMPARE(&htim2, TIM_CHANNEL_1, 0U);
+  HAL_GPIO_WritePin(CH_EN_GPIO_Port, CH_EN_Pin, GPIO_PIN_RESET);
+  (void)BQ25792_SetChargeEnabled(0U);
   HAL_GPIO_WritePin(ADC_EN_GPIO_Port, ADC_EN_Pin, GPIO_PIN_RESET);
   Control_DisableBalanceOutputs();
   Control_StopPulseOutput();
@@ -1435,7 +1432,7 @@ void Control_Init(void)
   TftUi_LoadCalibrationData(&g_calibration_data);
   TftUi_SetCounters(g_total_weld_count, g_session_weld_count);
 
-  __HAL_TIM_SET_COMPARE(&htim2, TIM_CHANNEL_1, 0U);
+  HAL_GPIO_WritePin(CH_EN_GPIO_Port, CH_EN_Pin, GPIO_PIN_RESET);
   HAL_GPIO_WritePin(ADC_EN_GPIO_Port, ADC_EN_Pin, GPIO_PIN_RESET);
   Control_DisableBalanceOutputs();
   Control_StopPulseOutput();

@@ -1,5 +1,6 @@
 #include "encoder.h"
 #include "control.h"
+#include "bq25792.h"
 
 /*
  * encoder.c
@@ -262,6 +263,12 @@ EncoderEvent_t Encoder_GetEvent(void)
  */
 void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
 {
+  if (GPIO_Pin == INT_Pin)
+  {
+    BQ25792_NotifyInterrupt();
+    return;
+  }
+
   if (GPIO_Pin == Touch_Pin)
   {
     Control_HandleTouch();

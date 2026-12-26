@@ -6,7 +6,7 @@
 /*
  * power_mgr.h
  * ------------------------------------------------------------
- * 电源管理模块。它负责把输入电源、CH224A 协商、INA226 测量与充电
+ * 电源管理模块。它负责把输入电源、CH224A 协商、BQ25792测量与充电
  * 控制逻辑组织在一起，确保设备在不同外部供电条件下都能安全工作。
  *
  * 这个模块对上层暴露的是状态机和控制接口，而不是原始寄存器细节。
@@ -15,7 +15,7 @@
  */
 
 #define POWER_MGR_STATUS_CH224A_PRESENT 0x01U // 中文说明：CH224A设备已连接状态位
-#define POWER_MGR_STATUS_INA226_PRESENT 0x02U // 中文说明：INA226设备已连接状态位
+#define POWER_MGR_STATUS_BQ25792_PRESENT 0x02U // 中文说明：BQ25792设备已连接状态位
 #define POWER_MGR_STATUS_INPUT_VALID    0x08U // 中文说明：输入电源测量有效状态位
 typedef enum
 {
@@ -34,9 +34,9 @@ typedef struct
   float input_current_a;  // 中文说明：输入电流（安培）
   float input_power_w;  // 中文说明：输入功率（瓦特）
   float source_max_current_a;  // 中文说明：供电端允许的最大电流（安培）
-  uint16_t pps_voltage_mv;  // 中文说明：当前请求的PPS电压（毫伏）
+  uint16_t selected_voltage_mv;  // 中文说明：当前请求的固定PDO电压（毫伏）
   uint8_t ch224a_connected;  // 中文说明：CH224A供电协议芯片是否连接
-  uint8_t ina226_connected;  // 中文说明：INA226电流采样芯片是否连接
+  uint8_t bq25792_connected;  // 中文说明：BQ25792充电芯片是否连接
   uint8_t measurement_valid;  // 中文说明：最近一次电压、电流和功率测量是否有效
   uint8_t source_current_valid;  // 中文说明：供电端电流能力是否有效
   uint32_t measurement_tick_ms;  // 中文说明：最近一次有效测量时刻（毫秒）

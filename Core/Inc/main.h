@@ -58,6 +58,9 @@ void System_FaultShutdown(void);
 /* USER CODE END EFP */
 
 /* Private defines -----------------------------------------------------------*/
+#define INT_Pin GPIO_PIN_13
+#define INT_GPIO_Port GPIOC
+#define INT_EXTI_IRQn EXTI15_10_IRQn
 #define CH_EN_Pin GPIO_PIN_0
 #define CH_EN_GPIO_Port GPIOA
 #define ADC_C1_Pin GPIO_PIN_1

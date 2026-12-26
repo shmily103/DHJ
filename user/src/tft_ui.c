@@ -1085,7 +1085,7 @@ void TftUi_DrawHome(void)
   charging_active = (uint8_t)(
     (power_status.charge_state == POWER_MGR_CHARGE_CC) ||
     (power_status.charge_state == POWER_MGR_CHARGE_CV));
-  if ((power_status.ina226_connected != 0U) &&
+  if ((power_status.bq25792_connected != 0U) &&
       (power_status.measurement_valid != 0U))
   {
     uint16_t power_dW = 0U;  // 中文说明：用于记录或传递power dW相关数据的变量

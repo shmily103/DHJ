@@ -9,11 +9,11 @@
 /*
  * ch224a.h
  * ------------------------------------------------------------
- * CH224A 是一颗 USB-PD / PPS 协议芯片，负责供电端的设备检测和
+ * CH224A 是一颗 USB-PD协议芯片，负责供电端的设备检测和
  * 电压/功率协商。
  *
  * 该驱动对上层隐藏了 I2C 地址选择和寄存器位定义，外部只需要
- * 调用检测、读取最大可用 PDO 电流和请求 PPS 电压即可。将复杂
+ * 调用检测、读取最大可用 PDO 电流和请求固定 PDO 电压即可。将复杂
  * 的协议细节封装在实现文件中，可减少系统中其他模块对协议格式
  * 的依赖，并增加可维护性。
  */
@@ -23,9 +23,6 @@
 #define CH224A_REG_VOLTAGE_CTRL   0x0AU // 中文说明：电压控制寄存器地址
 #define CH224A_REG_STATUS         0x09U // 中文说明：设备状态寄存器地址
 #define CH224A_REG_PDO_CURRENT    0x50U // 中文说明：PDO电流能力寄存器起始地址
-#define CH224A_REG_PPS_VOLTAGE    0x53U // 中文说明：PPS电压请求寄存器地址
-#define CH224A_PPS_MIN_VOLTAGE_MV 3300U // 中文说明：PPS支持的最低电压（毫伏）
-#define CH224A_PPS_MAX_VOLTAGE_MV 12000U // 中文说明：PPS支持的最高电压（毫伏）
 #define CH224A_PDO_CURRENT_LSB_MA 50U // 中文说明：PDO电流寄存器最小计量单位（毫安）
 #define CH224A_REG_POWER_DATA_START 0x60U // 中文说明：供电能力数据寄存器起始地址
 #define CH224A_POWER_DATA_SIZE      48U // 中文说明：供电能力数据寄存器字节长度
@@ -49,7 +46,7 @@ uint8_t CH224A_IsConnected(void);
 uint8_t CH224A_DetectDevice(void);
 HAL_StatusTypeDef CH224A_ReadPdoMaxCurrentMa(uint16_t *current_ma);
 HAL_StatusTypeDef CH224A_ReadPowerData(uint8_t *data);
-HAL_StatusTypeDef CH224A_RequestPPSVoltage(uint8_t addr, uint16_t voltage_mv);
+HAL_StatusTypeDef CH224A_RequestFixedPdo(uint8_t addr, uint8_t pdo_code);
 
 extern ch224a_device_t ch224a_dev;  // 中文说明：用于记录或传递ch224a dev相关数据的变量
 
