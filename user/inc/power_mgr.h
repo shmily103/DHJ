@@ -32,7 +32,7 @@ typedef struct
   uint8_t status_mask;  // 中文说明：状态标志位掩码
   float input_voltage_v;  // 中文说明：输入电压（伏特）
   float input_current_a;  // 中文说明：输入电流（安培）
-  float input_power_w;  // 中文说明：输入功率（瓦特）
+  float charge_power_w;  // 中文说明：超级电容端充电功率（瓦特）
   float source_max_current_a;  // 中文说明：供电端允许的最大电流（安培）
   uint16_t selected_voltage_mv;  // 中文说明：当前请求的固定PDO电压（毫伏）
   uint8_t ch224a_connected;  // 中文说明：CH224A供电协议芯片是否连接

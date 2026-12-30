@@ -411,6 +411,14 @@ static void TftUi_LoadPersistentSettings(TftUiSettings_t *settings)
   TftUi_LoadSettingsRecord(&candidate, TFT_FLASH_PAGE_61_ADDR);
   if (candidate.pulse1_ms != 0U || candidate.pulse2_ms != 0U || candidate.interval_ms != 0U || candidate.trigger_time_100ms != 0U)
   {
+    if (candidate.capacitor_series < 1U)
+    {
+      candidate.capacitor_series = 1U;
+    }
+    if (candidate.capacitor_series > 4U)
+    {
+      candidate.capacitor_series = 4U;
+    }
     *settings = candidate;  // 中文说明：待读取或待保存的界面参数
     return;  // 中文说明：用于记录或传递return相关数据的变量
   }
@@ -418,6 +426,14 @@ static void TftUi_LoadPersistentSettings(TftUiSettings_t *settings)
   TftUi_LoadSettingsRecord(&candidate, TFT_FLASH_PAGE_62_ADDR);
   if (candidate.pulse1_ms != 0U || candidate.pulse2_ms != 0U || candidate.interval_ms != 0U || candidate.trigger_time_100ms != 0U)
   {
+    if (candidate.capacitor_series < 1U)
+    {
+      candidate.capacitor_series = 1U;
+    }
+    if (candidate.capacitor_series > 4U)
+    {
+      candidate.capacitor_series = 4U;
+    }
     *settings = candidate;  // 中文说明：待读取或待保存的界面参数
   }
 }
@@ -580,7 +596,7 @@ static void TftUi_AdjustSelectedValue(int32_t delta)
       g_settings.trigger_time_100ms = TftUi_ClampI32((int32_t)g_settings.trigger_time_100ms + delta * 5, 0, 990);
       break;
     case 4:
-      g_settings.capacitor_series = TftUi_ClampI32((int32_t)g_settings.capacitor_series + delta, 2, 4);
+      g_settings.capacitor_series = TftUi_ClampI32((int32_t)g_settings.capacitor_series + delta, 1, 4);
       break;
     case 5:
       g_settings.cell_voltage = TftUi_ClampF(g_settings.cell_voltage + (float)delta * 0.01f, 1.0f, 3.3f);
@@ -1089,13 +1105,13 @@ void TftUi_DrawHome(void)
       (power_status.measurement_valid != 0U))
   {
     uint16_t power_dW = 0U;  // 中文说明：用于记录或传递power dW相关数据的变量
-    if (power_status.input_power_w >= 999.9f)
+    if (power_status.charge_power_w >= 999.9f)
     {
       power_dW = 9999U;  // 中文说明：用于记录或传递power dW相关数据的变量
     }
-    else if (power_status.input_power_w > 0.0f)
+    else if (power_status.charge_power_w > 0.0f)
     {
-      power_dW = (uint16_t)(power_status.input_power_w * 10.0f + 0.5f);
+      power_dW = (uint16_t)(power_status.charge_power_w * 10.0f + 0.5f);
     }
     snprintf(power_value, sizeof(power_value), "%2u.%u",
              (unsigned int)(power_dW / 10U), (unsigned int)(power_dW % 10U));

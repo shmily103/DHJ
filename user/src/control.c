@@ -91,7 +91,7 @@ typedef enum
   CONTROL_ADC_SAMPLE_READY = 1U,
   CONTROL_ADC_SAMPLE_FAILED = 2U
 } ControlAdcSampleResult_t;  // 中文说明：ADC采样准备结果枚举类型
-#define CURRENT_FAULT_LIMIT_A           18.0f // 中文说明：焊接电流故障保护阈值（安培）
+#define INPUT_CURRENT_FAULT_LIMIT_A     4.0f // 中文说明：输入电流故障保护阈值（安培）
 #define WELD_PWM_COMPARE               800U // 中文说明：焊接PWM比较阈值
 #define WELD_COOLDOWN_MS               300U // 中文说明：焊接结束后的冷却时间（毫秒）
 #define WELD_TRIGGER_RELEASE_DEBOUNCE_MS 100U // 中文说明：焊接触发释放消抖时间（毫秒）
@@ -163,7 +163,7 @@ static uint32_t g_adc_average_start_ms = 0U;  // 中文说明：ADC平均采样�
 static uint8_t g_adc_balance_settling = 0U;  // 中文说明：均衡关闭后ADC采样的稳定等待状态
 static uint32_t g_adc_balance_settle_start_ms = 0U;  // 中文说明：ADC采样稳定等待起始时刻（毫秒）
 static float g_cell_voltage[4U] = {0.0f};  // 中文说明：四路单体电容实时电压（伏特）
-static float g_current_a = 0.0f;  // 中文说明：实时测量电流（安培）
+static float g_current_a = 0.0f;  // 中文说明：BQ25792 IBUS_ADC输入电流（安培）
 static float g_capacity_charge_c = 0.0f;  // 中文说明：容量校准积分得到的电荷量（库仹）
 static float g_capacity_start_voltage_v = 0.0f;  // 中文说明：容量校准积分起始电压（伏特）
 static float g_capacity_start_threshold_v = 0.0f;  // 中文说明：容量校准起始阈值（伏特）
@@ -416,10 +416,10 @@ static void Control_SetWorkState(TftUiWorkState_t state)
   TftUi_SetWorkState(state);
 }
 
-/* 检查过流及反向电流保护。 */
+/* 检查输入过流及反向输入电流保护。 */
 static uint8_t Control_CurrentSafetyFaultActive(void)
 {
-  return (uint8_t)((g_current_a > CURRENT_FAULT_LIMIT_A) || (g_current_a < -5.0f));
+  return (uint8_t)((g_current_a > INPUT_CURRENT_FAULT_LIMIT_A) || (g_current_a < -1.0f));
 }
 
 /* 检查单体过压及电流越界等安全故障。 */
@@ -1142,11 +1142,11 @@ static void Control_UpdateMeasurements(uint32_t now)
     PowerMgr_GetStatus(&power_status);
     if (power_status.measurement_valid != 0U)
     {
-      g_current_a = power_status.input_current_a;  // 中文说明：实时测量电流（安培）
+      g_current_a = power_status.input_current_a;  // 中文说明：BQ25792 IBUS_ADC输入电流（安培）
     }
     else
     {
-      g_current_a = 0.0f;  // 中文说明：实时测量电流（安培）
+      g_current_a = 0.0f;  // 中文说明：BQ25792 IBUS_ADC输入电流无效时清零（安培）
     }
   }
 
@@ -1433,6 +1433,7 @@ void Control_Init(void)
   TftUi_SetCounters(g_total_weld_count, g_session_weld_count);
 
   HAL_GPIO_WritePin(CH_EN_GPIO_Port, CH_EN_Pin, GPIO_PIN_RESET);
+  (void)BQ25792_SetChargeEnabled(0U);
   HAL_GPIO_WritePin(ADC_EN_GPIO_Port, ADC_EN_Pin, GPIO_PIN_RESET);
   Control_DisableBalanceOutputs();
   Control_StopPulseOutput();
@@ -1600,7 +1601,7 @@ uint8_t Control_GetOvervoltageCell(uint8_t *cell_index,
   return 0U;
 }
 
-/* 返回最近一次更新的电流值，单位为安培。 */
+/* 返回最近一次更新的BQ25792 IBUS_ADC输入电流值，单位为安培。 */
 float Control_GetCurrentA(void)
 {
   return g_current_a;

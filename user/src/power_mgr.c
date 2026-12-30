@@ -14,6 +14,8 @@
 #define POWER_MGR_FIXED_PDO_VBUS_TOLERANCE_MV 1000
 #define POWER_MGR_SOURCE_CURRENT_MARGIN 0.85f
 #define POWER_MGR_SOURCE_OVERCURRENT_MARGIN 0.95f
+#define POWER_MGR_OVERCURRENT_DURATION_MS 200U
+#define POWER_MGR_OVERCURRENT_COOLDOWN_MS 2000U
 #define POWER_MGR_COMPLETE_RECHARGE_HYST_V 0.20f
 #define POWER_MGR_OVERVOLTAGE_RECOVERY_HYST_V 0.01f
 #define POWER_MGR_OVERVOLTAGE_RECOVERY_MS 500U
@@ -46,6 +48,17 @@ static uint8_t g_pdo_requested;
 static uint8_t g_pdo_accepted;
 static float g_calibration_target_voltage_v;
 static float g_calibration_current_a;
+static uint8_t g_pdo_read_fail_count;
+static uint32_t g_last_bq25792_reinit_ms;
+static uint8_t g_charging_configured;
+static uint8_t g_configured_cell_count;
+static uint16_t g_configured_target_voltage_mv;
+static uint16_t g_configured_target_current_ma;
+static uint16_t g_configured_input_limit_ma;
+static uint16_t g_configured_vsysmin_mv;
+static uint32_t g_overcurrent_since_ms;
+static uint8_t g_overcurrent_tracking;
+static uint32_t g_overcurrent_cooldown_until_ms;
 
 static uint8_t PowerMgr_GetCapacitorVoltage(float *voltage_v)
 {
@@ -60,9 +73,27 @@ static void PowerMgr_SetChargeState(PowerMgr_ChargeState_t state)
 
 static void PowerMgr_ApplyChargeOutput(uint8_t enabled)
 {
-  HAL_GPIO_WritePin(CH_EN_GPIO_Port, CH_EN_Pin,
-                    (enabled != 0U) ? GPIO_PIN_SET : GPIO_PIN_RESET);
-  (void)BQ25792_SetChargeEnabled(enabled);
+  if (enabled != 0U)
+  {
+    /*
+     * 上电和硬件默认状态均为关闭。先由 I2C 写入充电参数并使能 EN_CHG，
+     * 再拉高 CH-EN 执行最后的硬件使能；避免 CH-EN先开导致参数未就绪。
+     */
+    if (BQ25792_SetChargeEnabled(1U) != 0U)
+    {
+      HAL_GPIO_WritePin(CH_EN_GPIO_Port, CH_EN_Pin, GPIO_PIN_SET);
+    }
+    else
+    {
+      HAL_GPIO_WritePin(CH_EN_GPIO_Port, CH_EN_Pin, GPIO_PIN_RESET);
+    }
+  }
+  else
+  {
+    /* 禁止时先切断硬件使能，再关闭 BQ25792 的 EN_CHG。 */
+    HAL_GPIO_WritePin(CH_EN_GPIO_Port, CH_EN_Pin, GPIO_PIN_RESET);
+    (void)BQ25792_SetChargeEnabled(0U);
+  }
 }
 
 static void PowerMgr_ResetNegotiation(void)
@@ -88,7 +119,6 @@ static void PowerMgr_SetChargeOutput(uint8_t enabled)
     {
       PowerMgr_ResetNegotiation();
     }
-    PowerMgr_ApplyChargeOutput(next);
     return;
   }
 
@@ -127,17 +157,38 @@ static void PowerMgr_ParseFixedPdos(void)
   uint8_t j;
   uint32_t best_power_mw = 0U;
 
-  for (i = 0U; i < POWER_MGR_FIXED_PDO_COUNT; i++)
-  {
-    g_fixed_pdo_available[i] = 0U;
-    g_fixed_pdo_current_ma[i] = 0U;
-  }
-  g_selected_pdo_index = 0xFFU;
-
-  if (CH224A_ReadPowerData(data) != HAL_OK)
+  if (g_pdo_accepted != 0U)
   {
     return;
   }
+
+  if (g_pdo_accepted == 0U)
+  {
+    for (i = 0U; i < POWER_MGR_FIXED_PDO_COUNT; i++)
+    {
+      g_fixed_pdo_available[i] = 0U;
+      g_fixed_pdo_current_ma[i] = 0U;
+    }
+  }
+
+  if (CH224A_ReadPowerData(data) != HAL_OK)
+  {
+    if (g_pdo_read_fail_count < 255U)
+    {
+      g_pdo_read_fail_count++;
+    }
+    if (g_pdo_read_fail_count >= 3U)
+    {
+      if (g_pdo_accepted == 0U)
+      {
+        g_selected_pdo_index = 0xFFU;
+      }
+      g_pdo_read_fail_count = 0U;
+    }
+    return;
+  }
+  g_pdo_read_fail_count = 0U;
+  g_selected_pdo_index = 0xFFU;
   header = (uint16_t)data[0] | ((uint16_t)data[1] << 8U);
   if ((header == 0U) || ((header & 0x1FU) != 0x01U))
   {
@@ -215,6 +266,12 @@ void PowerMgr_Init(void)
   g_pdo_accepted = 0U;
   g_calibration_target_voltage_v = 0.0f;
   g_calibration_current_a = 0.0f;
+  g_pdo_read_fail_count = 0U;
+  g_last_bq25792_reinit_ms = now;
+  g_charging_configured = 0U;
+  g_overcurrent_since_ms = 0U;
+  g_overcurrent_tracking = 0U;
+  g_overcurrent_cooldown_until_ms = 0U;
 
   HAL_GPIO_WritePin(CH_EN_GPIO_Port, CH_EN_Pin, GPIO_PIN_RESET);
   (void)BQ25792_Init();
@@ -253,6 +310,20 @@ void PowerMgr_Task(void)
     }
   }
 
+  if (g_status.bq25792_connected == 0U &&
+      (uint32_t)(now - g_last_bq25792_reinit_ms) >= 1000U)
+  {
+    g_last_bq25792_reinit_ms = now;
+    if (BQ25792_Init())
+    {
+      g_charging_configured = 0U;
+    }
+  }
+  if (g_status.bq25792_connected != 0U && BQ25792_HasFault())
+  {
+    (void)BQ25792_ProcessInterrupt();
+  }
+
   g_status.source_current_valid =
       ((g_selected_pdo_index != 0xFFU) &&
        (g_fixed_pdo_current_ma[g_selected_pdo_index] != 0U));
@@ -272,11 +343,12 @@ void PowerMgr_Task(void)
     float vbus_v;
     float ibus_a;
     float ibat_a;
-    if (BQ25792_ReadMeasurements(&vbus_v, &ibus_a, &ibat_a))
+    float vbat_v;
+    if (BQ25792_ReadMeasurements(&vbus_v, &ibus_a, &ibat_a, &vbat_v))
     {
       g_status.input_voltage_v = vbus_v;
       g_status.input_current_a = ibus_a;
-      g_status.input_power_w = vbus_v * ibus_a;
+      g_status.charge_power_w = vbat_v * ibat_a;
       g_status.measurement_valid = 1U;
       g_status.measurement_tick_ms = now;
     }
@@ -313,7 +385,8 @@ void PowerMgr_ChargeTask(void)
   float target_current_a;
   float overvoltage_cell_v;
   float overvoltage_limit_v;
-  uint8_t overvoltage_cell;
+  uint8_t overvoltage_cell_index;
+  uint8_t overvoltage_detected;
   uint8_t capacitor_valid =
       PowerMgr_GetCapacitorVoltage(&capacitor_voltage_v);
   TftUiSettings_t settings = {0};
@@ -330,9 +403,9 @@ void PowerMgr_ChargeTask(void)
   charge_requested = (g_calibration_charge_active != 0U) ||
                      (settings.charge_enable != 0U);
 
-  overvoltage_cell = Control_GetOvervoltageCell(
-      &overvoltage_cell, &overvoltage_cell_v, &overvoltage_limit_v);
-  if (overvoltage_cell != 0U ||
+  overvoltage_detected = Control_GetOvervoltageCell(
+      &overvoltage_cell_index, &overvoltage_cell_v, &overvoltage_limit_v);
+  if (overvoltage_detected != 0U ||
       (capacitor_valid != 0U && configured_limit_v > 0.0f &&
        capacitor_voltage_v > configured_limit_v))
   {
@@ -463,26 +536,68 @@ void PowerMgr_ChargeTask(void)
   }
 
   g_pdo_accepted = 1U;
-  if (BQ25792_SetChargeVoltageMv((uint16_t)(target_voltage_v * 1000.0f)) == 0U ||
-      BQ25792_SetChargeCurrentMa((uint16_t)(target_current_a * 1000.0f)) == 0U)
+  if (g_overcurrent_cooldown_until_ms != 0U)
   {
-    PowerMgr_SetChargeOutput(0U);
-    PowerMgr_SetChargeState(POWER_MGR_CHARGE_WAIT_SOURCE);
-    return;
-  }
-  {
-    float input_limit_a =
-        g_status.source_max_current_a * POWER_MGR_SOURCE_CURRENT_MARGIN;
-    if (input_limit_a > POWER_MGR_HARDWARE_ILIM_A)
-    {
-      input_limit_a = POWER_MGR_HARDWARE_ILIM_A;
-    }
-    if (BQ25792_SetInputCurrentLimitMa(
-            (uint16_t)(input_limit_a * 1000.0f)) == 0U)
+    uint32_t remaining =
+        (uint32_t)(g_overcurrent_cooldown_until_ms - now);
+    if (remaining < 0x80000000U)
     {
       PowerMgr_SetChargeOutput(0U);
       PowerMgr_SetChargeState(POWER_MGR_CHARGE_WAIT_SOURCE);
       return;
+    }
+    g_overcurrent_cooldown_until_ms = 0U;
+  }
+  {
+    uint16_t target_voltage_mv =
+        (uint16_t)(target_voltage_v * 1000.0f);
+    uint8_t cell_count =
+        BQ25792_CellCountForVoltage(target_voltage_mv);
+    float input_limit_a =
+        g_status.source_max_current_a * POWER_MGR_SOURCE_CURRENT_MARGIN;
+    uint16_t vsysmin_mv =
+        (uint16_t)(target_voltage_v * 700.0f);
+    if (vsysmin_mv < 3500U)
+    {
+      vsysmin_mv = 3500U;
+    }
+    if (vsysmin_mv > 16000U)
+    {
+      vsysmin_mv = 16000U;
+    }
+    if (input_limit_a > POWER_MGR_HARDWARE_ILIM_A)
+    {
+      input_limit_a = POWER_MGR_HARDWARE_ILIM_A;
+    }
+    uint16_t target_current_ma = (uint16_t)(target_current_a * 1000.0f);
+    uint16_t input_limit_ma = (uint16_t)(input_limit_a * 1000.0f);
+    if (cell_count == 0U)
+    {
+      PowerMgr_SetChargeOutput(0U);
+      PowerMgr_SetChargeState(POWER_MGR_CHARGE_WAIT_SOURCE);
+      return;
+    }
+    if (g_charging_configured == 0U ||
+        g_configured_cell_count != cell_count ||
+        g_configured_target_voltage_mv != target_voltage_mv ||
+        g_configured_target_current_ma != target_current_ma ||
+        g_configured_input_limit_ma != input_limit_ma ||
+        g_configured_vsysmin_mv != vsysmin_mv)
+    {
+      if (BQ25792_ConfigureCharging(
+              cell_count, target_voltage_mv, target_current_ma,
+              input_limit_ma, vsysmin_mv) == 0U)
+      {
+        PowerMgr_SetChargeOutput(0U);
+        PowerMgr_SetChargeState(POWER_MGR_CHARGE_WAIT_SOURCE);
+        return;
+      }
+      g_charging_configured = 1U;
+      g_configured_cell_count = cell_count;
+      g_configured_target_voltage_mv = target_voltage_mv;
+      g_configured_target_current_ma = target_current_ma;
+      g_configured_input_limit_ma = input_limit_ma;
+      g_configured_vsysmin_mv = vsysmin_mv;
     }
   }
 
@@ -490,13 +605,28 @@ void PowerMgr_ChargeTask(void)
   {
     PowerMgr_SetChargeOutput(1U);
   }
-  if (g_charge_output_enabled != 0U &&
+  if (g_status.source_max_current_a > 0.0f &&
       g_status.input_current_a >=
           g_status.source_max_current_a * POWER_MGR_SOURCE_OVERCURRENT_MARGIN)
   {
-    PowerMgr_SetChargeOutput(0U);
-    PowerMgr_SetChargeState(POWER_MGR_CHARGE_WAIT_SOURCE);
-    return;
+    if (g_overcurrent_tracking == 0U)
+    {
+      g_overcurrent_tracking = 1U;
+      g_overcurrent_since_ms = now;
+    }
+    else if ((uint32_t)(now - g_overcurrent_since_ms) >=
+             POWER_MGR_OVERCURRENT_DURATION_MS)
+    {
+      g_overcurrent_cooldown_until_ms = now + POWER_MGR_OVERCURRENT_COOLDOWN_MS;
+      g_overcurrent_tracking = 0U;
+      PowerMgr_SetChargeOutput(0U);
+      PowerMgr_SetChargeState(POWER_MGR_CHARGE_WAIT_SOURCE);
+      return;
+    }
+  }
+  else
+  {
+    g_overcurrent_tracking = 0U;
   }
   PowerMgr_SetChargeState(POWER_MGR_CHARGE_CC);
 }
@@ -536,7 +666,7 @@ uint8_t PowerMgr_StartCalibrationCharge(float target_voltage_v, float current_a)
   if (!(target_voltage_v > 0.0f) ||
       !(target_voltage_v <= settings.cell_voltage *
                             (float)settings.capacitor_series) ||
-      !(current_a > 0.0f) || !(current_a <= 8.0f) ||
+      !(current_a > 0.0f) || !(current_a <= 5.0f) ||
       g_calibration_inhibit == 0U ||
       g_weld_inhibit != 0U ||
       CH224A_IsConnected() == 0U)
