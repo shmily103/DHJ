@@ -5,6 +5,7 @@
 #include "tim.h"
 #include "tft_ui.h"
 #include <stddef.h>
+#include <math.h>
 
 #define POWER_MGR_SAMPLE_PERIOD_MS 20U
 #define POWER_MGR_DETECT_PERIOD_MS 100U
@@ -56,9 +57,14 @@ static uint16_t g_configured_target_voltage_mv;
 static uint16_t g_configured_target_current_ma;
 static uint16_t g_configured_input_limit_ma;
 static uint16_t g_configured_vsysmin_mv;
+static uint16_t g_configured_vindpm_mv;
 static uint32_t g_overcurrent_since_ms;
 static uint8_t g_overcurrent_tracking;
 static uint32_t g_overcurrent_cooldown_until_ms;
+static uint8_t g_failed_pdo_mask;
+static uint32_t g_battery_mismatch_since_ms;
+static uint8_t g_battery_mismatch_tracking;
+static uint8_t g_battery_mismatch_latched;
 
 static uint8_t PowerMgr_GetCapacitorVoltage(float *voltage_v)
 {
@@ -105,6 +111,40 @@ static void PowerMgr_ResetNegotiation(void)
   g_negative_current_tracking = 0U;
 }
 
+static void PowerMgr_ClearFailedPdos(void)
+{
+  g_failed_pdo_mask = 0U;
+}
+
+static void PowerMgr_MarkPdoFailed(void)
+{
+  if (g_selected_pdo_index < POWER_MGR_FIXED_PDO_COUNT)
+  {
+    g_failed_pdo_mask |= (uint8_t)(1U << g_selected_pdo_index);
+  }
+}
+
+static void PowerMgr_SelectNextLowerPdo(uint8_t failed_index)
+{
+  int8_t i;
+  g_selected_pdo_index = 0xFFU;
+  if (failed_index >= POWER_MGR_FIXED_PDO_COUNT)
+  {
+    return;
+  }
+  for (i = (int8_t)failed_index - 1; i >= 0; i--)
+  {
+    uint8_t index = (uint8_t)i;
+    uint8_t failed =
+        (g_failed_pdo_mask & (uint8_t)(1U << index)) != 0U;
+    if (g_fixed_pdo_available[index] != 0U && failed == 0U)
+    {
+      g_selected_pdo_index = index;
+      return;
+    }
+  }
+}
+
 static void PowerMgr_SetChargeOutput(uint8_t enabled)
 {
   uint8_t next = (enabled != 0U) ? 1U : 0U;
@@ -148,6 +188,35 @@ static uint8_t PowerMgr_FixedPdoCode(uint16_t voltage_mv)
   }
 }
 
+static void PowerMgr_ResetSourceState(void)
+{
+  g_selected_pdo_index = 0xFFU;
+  g_source_connected_since_ms = 0U;
+  g_pdo_accepted = 0U;
+  g_pdo_requested = 0U;
+  g_pdo_request_ms = 0U;
+  g_status.selected_voltage_mv = 0U;
+  PowerMgr_ClearFailedPdos();
+}
+
+static void PowerMgr_NotifyBqFault(void)
+{
+  uint8_t reason = BQ25792_GetFaultReason();
+  const char *message = NULL;
+
+  if ((reason & BQ25792_FAULT_VBUS_OVP) != 0U) message = "VBUS过压";
+  else if ((reason & BQ25792_FAULT_IBUS_OCP) != 0U) message = "输入过流";
+  else if ((reason & BQ25792_FAULT_IBAT_OCP) != 0U) message = "电池过流";
+  else if ((reason & BQ25792_FAULT_TS_HOT) != 0U) message = "NTC过热";
+  else if ((reason & BQ25792_FAULT_TS_COLD) != 0U) message = "NTC低温";
+  else if ((reason & BQ25792_FAULT_TSHUT) != 0U) message = "芯片过热";
+  else if ((reason & BQ25792_FAULT_OTHER) != 0U) message = "BQ25792其他故障";
+  if (message != NULL)
+  {
+    TftUi_NotifyMessage(message, 3000U);
+  }
+}
+
 static void PowerMgr_ParseFixedPdos(void)
 {
   uint8_t data[CH224A_POWER_DATA_SIZE] = {0U};
@@ -156,6 +225,9 @@ static void PowerMgr_ParseFixedPdos(void)
   uint8_t i;
   uint8_t j;
   uint32_t best_power_mw = 0U;
+  float target_voltage_v = 0.0f;
+  float target_current_a = 0.0f;
+  TftUiSettings_t settings = {0};
 
   if (g_pdo_accepted != 0U)
   {
@@ -226,14 +298,54 @@ static void PowerMgr_ParseFixedPdos(void)
     }
   }
 
+  TftUi_GetSettings(&settings);
+  target_voltage_v = g_calibration_charge_active != 0U ?
+                     g_calibration_target_voltage_v :
+                     settings.cell_voltage * (float)settings.capacitor_series;
+  target_current_a = g_calibration_charge_active != 0U ?
+                     g_calibration_current_a : settings.charge_current_a;
   for (j = 0U; j < POWER_MGR_FIXED_PDO_COUNT; j++)
   {
-    if (g_fixed_pdo_available[j] != 0U)
+    uint32_t required_power_mw =
+        (uint32_t)(target_voltage_v * target_current_a * 1111.0f);
+    uint32_t power_mw =
+        ((uint32_t)g_fixed_pdo_voltage_mv[j] *
+         (uint32_t)g_fixed_pdo_current_ma[j]) / 1000U;
+    uint8_t failed =
+        (g_failed_pdo_mask & (uint8_t)(1U << j)) != 0U;
+    if (g_fixed_pdo_available[j] != 0U && failed == 0U)
     {
+      uint8_t smart_candidate =
+          (target_voltage_v <= 12.0f &&
+           g_fixed_pdo_voltage_mv[j] >= target_voltage_v * 1000.0f &&
+           power_mw >= required_power_mw);
+      if (smart_candidate != 0U)
+      {
+        if (g_selected_pdo_index == 0xFFU ||
+            g_fixed_pdo_voltage_mv[j] <
+                g_fixed_pdo_voltage_mv[g_selected_pdo_index])
+        {
+          g_selected_pdo_index = j;
+        }
+      }
+      else if (target_voltage_v > 12.0f && power_mw >= best_power_mw)
+      {
+        best_power_mw = power_mw;
+        g_selected_pdo_index = j;
+      }
+    }
+  }
+  if (target_voltage_v <= 12.0f && g_selected_pdo_index == 0xFFU)
+  {
+    for (j = 0U; j < POWER_MGR_FIXED_PDO_COUNT; j++)
+    {
+      uint8_t failed =
+          (g_failed_pdo_mask & (uint8_t)(1U << j)) != 0U;
       uint32_t power_mw =
           ((uint32_t)g_fixed_pdo_voltage_mv[j] *
            (uint32_t)g_fixed_pdo_current_ma[j]) / 1000U;
-      if (power_mw >= best_power_mw)
+      if (g_fixed_pdo_available[j] != 0U && failed == 0U &&
+          power_mw >= best_power_mw)
       {
         best_power_mw = power_mw;
         g_selected_pdo_index = j;
@@ -269,9 +381,14 @@ void PowerMgr_Init(void)
   g_pdo_read_fail_count = 0U;
   g_last_bq25792_reinit_ms = now;
   g_charging_configured = 0U;
+  g_configured_vindpm_mv = 0U;
   g_overcurrent_since_ms = 0U;
   g_overcurrent_tracking = 0U;
   g_overcurrent_cooldown_until_ms = 0U;
+  g_failed_pdo_mask = 0U;
+  g_battery_mismatch_since_ms = 0U;
+  g_battery_mismatch_tracking = 0U;
+  g_battery_mismatch_latched = 0U;
 
   HAL_GPIO_WritePin(CH_EN_GPIO_Port, CH_EN_Pin, GPIO_PIN_RESET);
   (void)BQ25792_Init();
@@ -284,7 +401,15 @@ void PowerMgr_Task(void)
   uint32_t now = HAL_GetTick();
   if (BQ25792_InterruptPending())
   {
-    (void)BQ25792_ProcessInterrupt();
+    if (BQ25792_ProcessInterrupt())
+    {
+      PowerMgr_NotifyBqFault();
+      g_last_detect_ms = 0U;
+      if (!BQ25792_VbusPresent())
+      {
+        PowerMgr_ResetSourceState();
+      }
+    }
   }
   uint32_t detect_period_ms =
       (g_status.ch224a_connected != 0U) ?
@@ -299,6 +424,7 @@ void PowerMgr_Task(void)
     {
       g_selected_pdo_index = 0xFFU;
       g_source_connected_since_ms = 0U;
+      PowerMgr_ClearFailedPdos();
     }
     else
     {
@@ -351,6 +477,35 @@ void PowerMgr_Task(void)
       g_status.charge_power_w = vbat_v * ibat_a;
       g_status.measurement_valid = 1U;
       g_status.measurement_tick_ms = now;
+      if ((g_status.charge_state == POWER_MGR_CHARGE_CC ||
+           g_status.charge_state == POWER_MGR_CHARGE_CV) &&
+          g_battery_mismatch_latched == 0U)
+      {
+        float total_voltage_v = 0.0f;
+        if (Control_GetTotalVoltage(&total_voltage_v) != 0U &&
+            fabsf(total_voltage_v - vbat_v) > 0.5f)
+        {
+          if (g_battery_mismatch_tracking == 0U)
+          {
+            g_battery_mismatch_since_ms = now;
+            g_battery_mismatch_tracking = 1U;
+          }
+          else if ((uint32_t)(now - g_battery_mismatch_since_ms) >= 500U)
+          {
+            g_battery_mismatch_latched = 1U;
+            g_battery_mismatch_tracking = 0U;
+            TftUi_NotifyMessage("电池采样异常，已停充", 3000U);
+          }
+        }
+        else
+        {
+          g_battery_mismatch_tracking = 0U;
+        }
+      }
+      else
+      {
+        g_battery_mismatch_tracking = 0U;
+      }
     }
   }
   g_status.bq25792_connected = BQ25792_IsConnected();
@@ -373,6 +528,12 @@ void PowerMgr_Task(void)
 void PowerMgr_ChargeTask(void)
 {
   uint32_t now = HAL_GetTick();
+  if (g_battery_mismatch_latched != 0U)
+  {
+    PowerMgr_SetChargeOutput(0U);
+    PowerMgr_SetChargeState(POWER_MGR_CHARGE_DISABLED);
+    return;
+  }
   if (BQ25792_HasFault())
   {
     PowerMgr_SetChargeOutput(0U);
@@ -492,6 +653,10 @@ void PowerMgr_ChargeTask(void)
     if (code == 0xFFU ||
         CH224A_RequestFixedPdo(ch224a_dev.i2c_addr, code) != HAL_OK)
     {
+      uint8_t failed_index = g_selected_pdo_index;
+      PowerMgr_MarkPdoFailed();
+      PowerMgr_ResetNegotiation();
+      PowerMgr_SelectNextLowerPdo(failed_index);
       PowerMgr_SetChargeState(POWER_MGR_CHARGE_WAIT_SOURCE);
       return;
     }
@@ -524,7 +689,10 @@ void PowerMgr_ChargeTask(void)
           POWER_MGR_FIXED_PDO_TIMEOUT_MS)
       {
         PowerMgr_SetChargeOutput(0U);
+        uint8_t failed_index = g_selected_pdo_index;
+        PowerMgr_MarkPdoFailed();
         PowerMgr_ResetNegotiation();
+        PowerMgr_SelectNextLowerPdo(failed_index);
         PowerMgr_SetChargeState(POWER_MGR_CHARGE_WAIT_SOURCE);
       }
       else
@@ -571,6 +739,12 @@ void PowerMgr_ChargeTask(void)
     }
     uint16_t target_current_ma = (uint16_t)(target_current_a * 1000.0f);
     uint16_t input_limit_ma = (uint16_t)(input_limit_a * 1000.0f);
+    uint16_t vindpm_mv =
+        (uint16_t)g_fixed_pdo_voltage_mv[g_selected_pdo_index] - 800U;
+    if (vindpm_mv < 3600U)
+    {
+      vindpm_mv = 3600U;
+    }
     if (cell_count == 0U)
     {
       PowerMgr_SetChargeOutput(0U);
@@ -582,8 +756,15 @@ void PowerMgr_ChargeTask(void)
         g_configured_target_voltage_mv != target_voltage_mv ||
         g_configured_target_current_ma != target_current_ma ||
         g_configured_input_limit_ma != input_limit_ma ||
-        g_configured_vsysmin_mv != vsysmin_mv)
+        g_configured_vsysmin_mv != vsysmin_mv ||
+        g_configured_vindpm_mv != vindpm_mv)
     {
+      if (BQ25792_SetInputVoltageLimitMv(vindpm_mv) == 0U)
+      {
+        PowerMgr_SetChargeOutput(0U);
+        PowerMgr_SetChargeState(POWER_MGR_CHARGE_WAIT_SOURCE);
+        return;
+      }
       if (BQ25792_ConfigureCharging(
               cell_count, target_voltage_mv, target_current_ma,
               input_limit_ma, vsysmin_mv) == 0U)
@@ -598,6 +779,7 @@ void PowerMgr_ChargeTask(void)
       g_configured_target_current_ma = target_current_ma;
       g_configured_input_limit_ma = input_limit_ma;
       g_configured_vsysmin_mv = vsysmin_mv;
+      g_configured_vindpm_mv = vindpm_mv;
     }
   }
 
@@ -620,6 +802,10 @@ void PowerMgr_ChargeTask(void)
       g_overcurrent_cooldown_until_ms = now + POWER_MGR_OVERCURRENT_COOLDOWN_MS;
       g_overcurrent_tracking = 0U;
       PowerMgr_SetChargeOutput(0U);
+      uint8_t failed_index = g_selected_pdo_index;
+      PowerMgr_MarkPdoFailed();
+      PowerMgr_ResetNegotiation();
+      PowerMgr_SelectNextLowerPdo(failed_index);
       PowerMgr_SetChargeState(POWER_MGR_CHARGE_WAIT_SOURCE);
       return;
     }

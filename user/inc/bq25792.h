@@ -3,6 +3,33 @@
 
 #include <stdint.h>
 
+#define BQ25792_FAULT_VBUS_OVP    0x01U
+#define BQ25792_FAULT_VBUS_UVP    0x02U /* Reserved: normal VBUS removal is an event, not a fault */
+#define BQ25792_FAULT_IBUS_OCP    0x04U
+#define BQ25792_FAULT_IBAT_OCP    0x08U
+#define BQ25792_FAULT_TS_HOT      0x10U
+#define BQ25792_FAULT_TS_COLD     0x20U
+#define BQ25792_FAULT_TSHUT       0x40U
+#define BQ25792_FAULT_OTHER       0x80U
+
+typedef struct
+{
+  uint8_t fault_status0;
+  uint8_t fault_status1;
+  uint8_t fault_flag0;
+  uint8_t fault_flag1;
+  uint8_t charger_status0;
+  uint8_t charger_status1;
+  uint8_t charger_status2;
+  uint8_t charger_status3;
+  uint8_t charger_status4;
+  uint8_t charger_flag0;
+  uint8_t charger_flag1;
+  uint8_t charger_flag2;
+  uint8_t charger_flag3;
+  uint8_t fault_reason_mask;
+} BQ25792_Status_t;
+
 uint8_t BQ25792_Init(void);
 uint8_t BQ25792_SetChargeEnabled(uint8_t enabled);
 uint8_t BQ25792_SetOTGEnabled(uint8_t enabled);
@@ -25,5 +52,9 @@ void BQ25792_NotifyInterrupt(void);
 uint8_t BQ25792_InterruptPending(void);
 uint8_t BQ25792_ProcessInterrupt(void);
 uint8_t BQ25792_HasFault(void);
+uint8_t BQ25792_GetFaultReason(void);
+uint8_t BQ25792_VbusPresent(void);
+uint8_t BQ25792_GetChargeStatus(void);
+void BQ25792_GetStatus(BQ25792_Status_t *status);
 
 #endif

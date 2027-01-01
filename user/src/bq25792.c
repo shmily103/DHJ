@@ -20,13 +20,36 @@
 #define BQ25792_REG_VBAT_ADC 0x3BU
 #define BQ25792_REG_FAULT_STATUS_0 0x20U
 #define BQ25792_REG_FAULT_STATUS_1 0x21U
+#define BQ25792_REG_CHARGER_STATUS_0 0x1BU
+#define BQ25792_REG_CHARGER_STATUS_1 0x1CU
+#define BQ25792_REG_CHARGER_STATUS_2 0x1DU
+#define BQ25792_REG_CHARGER_STATUS_3 0x1EU
+#define BQ25792_REG_CHARGER_STATUS_4 0x1FU
+#define BQ25792_REG_CHARGER_FLAG_0 0x22U
+#define BQ25792_REG_CHARGER_FLAG_1 0x23U
+#define BQ25792_REG_CHARGER_FLAG_2 0x24U
+#define BQ25792_REG_CHARGER_FLAG_3 0x25U
 #define BQ25792_REG_FAULT_FLAG_0 0x26U
 #define BQ25792_REG_FAULT_FLAG_1 0x27U
+#define BQ25792_REG_CHARGER_MASK_0 0x28U
+#define BQ25792_REG_CHARGER_MASK_1 0x29U
+#define BQ25792_REG_CHARGER_MASK_2 0x2AU
+#define BQ25792_REG_CHARGER_MASK_3 0x2BU
+#define BQ25792_REG_FAULT_MASK_0 0x2CU
+#define BQ25792_REG_FAULT_MASK_1 0x2DU
+
+#define BQ25792_CHARGER_MASK_0 0x36U
+#define BQ25792_CHARGER_MASK_1 0x6BU
+#define BQ25792_CHARGER_MASK_2 0x60U /* ADC_DONE_MASK=1 at bit5; ADC_DONE is REG2A/0x2A */
+#define BQ25792_CHARGER_MASK_3 0x16U
+#define BQ25792_FAULT_MASK_0 0x80U
+#define BQ25792_FAULT_MASK_1 0x0BU
 
 static uint8_t g_bq25792_connected = 0U;
 static volatile uint8_t g_bq25792_interrupt_pending = 0U;
 static uint8_t g_bq25792_fault = 0U;
 static uint8_t g_bq25792_read_fail_count = 0U;
+static BQ25792_Status_t g_bq25792_status;
 
 static uint8_t BQ25792_Read8(uint8_t reg, uint8_t *value)
 {
@@ -108,7 +131,13 @@ uint8_t BQ25792_Init(void)
     return 0U;
   }
   if (!BQ25792_Write8(BQ25792_REG_ADC_CONTROL, 0x80U) ||
-      !BQ25792_Write8(BQ25792_REG_ADC_DISABLE_0, 0x00U))
+      !BQ25792_Write8(BQ25792_REG_ADC_DISABLE_0, 0x00U) ||
+      !BQ25792_Write8(BQ25792_REG_CHARGER_MASK_0, BQ25792_CHARGER_MASK_0) ||
+      !BQ25792_Write8(BQ25792_REG_CHARGER_MASK_1, BQ25792_CHARGER_MASK_1) ||
+      !BQ25792_Write8(BQ25792_REG_CHARGER_MASK_2, BQ25792_CHARGER_MASK_2) ||
+      !BQ25792_Write8(BQ25792_REG_CHARGER_MASK_3, BQ25792_CHARGER_MASK_3) ||
+      !BQ25792_Write8(BQ25792_REG_FAULT_MASK_0, BQ25792_FAULT_MASK_0) ||
+      !BQ25792_Write8(BQ25792_REG_FAULT_MASK_1, BQ25792_FAULT_MASK_1))
   {
     g_bq25792_connected = 0U;
     return 0U;
@@ -119,6 +148,7 @@ uint8_t BQ25792_Init(void)
     return 0U;
   }
   g_bq25792_read_fail_count = 0U;
+  (void)BQ25792_ProcessInterrupt();
   return 1U;
 }
 
@@ -157,29 +187,71 @@ uint8_t BQ25792_InterruptPending(void)
 
 uint8_t BQ25792_ProcessInterrupt(void)
 {
-  uint8_t flag0;
-  uint8_t flag1;
-  uint8_t status0;
-  uint8_t status1;
+  BQ25792_Status_t next = {0};
+  uint8_t reason = 0U;
 
   g_bq25792_interrupt_pending = 0U;
-  if (!BQ25792_Read8(BQ25792_REG_FAULT_FLAG_0, &flag0) ||
-      !BQ25792_Read8(BQ25792_REG_FAULT_FLAG_1, &flag1) ||
-      !BQ25792_Read8(BQ25792_REG_FAULT_STATUS_0, &status0) ||
-      !BQ25792_Read8(BQ25792_REG_FAULT_STATUS_1, &status1))
+  if (!BQ25792_Read8(BQ25792_REG_FAULT_STATUS_0, &next.fault_status0) ||
+      !BQ25792_Read8(BQ25792_REG_FAULT_STATUS_1, &next.fault_status1) ||
+      !BQ25792_Read8(BQ25792_REG_CHARGER_STATUS_0, &next.charger_status0) ||
+      !BQ25792_Read8(BQ25792_REG_CHARGER_STATUS_1, &next.charger_status1) ||
+      !BQ25792_Read8(BQ25792_REG_CHARGER_STATUS_2, &next.charger_status2) ||
+      !BQ25792_Read8(BQ25792_REG_CHARGER_STATUS_3, &next.charger_status3) ||
+      !BQ25792_Read8(BQ25792_REG_CHARGER_STATUS_4, &next.charger_status4) ||
+      !BQ25792_Read8(BQ25792_REG_CHARGER_FLAG_0, &next.charger_flag0) ||
+      !BQ25792_Read8(BQ25792_REG_CHARGER_FLAG_1, &next.charger_flag1) ||
+      !BQ25792_Read8(BQ25792_REG_CHARGER_FLAG_2, &next.charger_flag2) ||
+      !BQ25792_Read8(BQ25792_REG_CHARGER_FLAG_3, &next.charger_flag3) ||
+      !BQ25792_Read8(BQ25792_REG_FAULT_FLAG_0, &next.fault_flag0) ||
+      !BQ25792_Read8(BQ25792_REG_FAULT_FLAG_1, &next.fault_flag1))
   {
     return 0U;
   }
 
-  (void)flag0;
-  (void)flag1;
-  g_bq25792_fault = ((status0 != 0U) || (status1 != 0U)) ? 1U : 0U;
+  if ((next.fault_status0 & 0x40U) != 0U) reason |= BQ25792_FAULT_VBUS_OVP;
+  if ((next.fault_status0 & 0x10U) != 0U) reason |= BQ25792_FAULT_IBUS_OCP;
+  if ((next.fault_status0 & 0x08U) != 0U) reason |= BQ25792_FAULT_IBAT_OCP;
+  if ((next.charger_status4 & 0x01U) != 0U) reason |= BQ25792_FAULT_TS_HOT;
+  if ((next.charger_status4 & 0x08U) != 0U) reason |= BQ25792_FAULT_TS_COLD;
+  if ((next.fault_status1 & 0x04U) != 0U) reason |= BQ25792_FAULT_TSHUT;
+  if ((((next.fault_status0 & 0x27U) != 0U) ||
+       ((next.fault_status1 & 0xF0U) != 0U)))
+  {
+    reason |= BQ25792_FAULT_OTHER;
+  }
+
+  next.fault_reason_mask = reason;
+  g_bq25792_status = next;
+  g_bq25792_fault = (reason != 0U) ? 1U : 0U;
   return 1U;
 }
 
 uint8_t BQ25792_HasFault(void)
 {
   return g_bq25792_fault;
+}
+
+uint8_t BQ25792_GetFaultReason(void)
+{
+  return g_bq25792_status.fault_reason_mask;
+}
+
+uint8_t BQ25792_VbusPresent(void)
+{
+  return (uint8_t)((g_bq25792_status.charger_status0 & 0x01U) != 0U);
+}
+
+uint8_t BQ25792_GetChargeStatus(void)
+{
+  return (uint8_t)((g_bq25792_status.charger_status1 >> 5U) & 0x07U);
+}
+
+void BQ25792_GetStatus(BQ25792_Status_t *status)
+{
+  if (status != NULL)
+  {
+    *status = g_bq25792_status;
+  }
 }
 
 static float BQ25792_DecodeSignedMilliamp(uint16_t raw)
